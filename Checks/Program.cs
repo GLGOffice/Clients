@@ -28,6 +28,41 @@ var parsed=DirectoryStore.Parse<ClientList>(DirectoryStore.Encode(sample)).Recor
 Assert(parsed.Contacts[1].Phone=="02"&&parsed.Addresses[1].Address=="2","V1 presets");
 sample.Records[0].Contacts[1].Label=" sales ";
 Reject(()=>DirectoryStore.Encode(sample),"Duplicate preset");
+var catalog=new DirectoryStore();
+var cat=new Category{Id=Guid.NewGuid(),Color="0,128,255",Label="Test",UpdatedUtc=DateTime.UtcNow};
+catalog.Categories.Records.Add(cat);
+Client? previous=null;
+for(int i=0;i<100;i++){
+    previous=new Client{Id=Guid.NewGuid(),Name="Branch "+i,TaxId=i.ToString("000000000"),UpdatedUtc=DateTime.UtcNow,ParentId=previous?.Id};
+    catalog.Clients.Records.Add(previous);
+}
+var leaf=previous!;
+leaf.IsTaxPayer=true;leaf.CategoryIds.Add(cat.Id);
+leaf.Emails.Add(new(){IsPrimary=true,Value="office@example.org",Label="Work"});
+leaf.Phones.Add(new(){IsPrimary=true,Value="+995555123456",Label="Office"});
+leaf.Locations.Add(new(){IsPrimary=true,Value="Example",City="თბილისი",Label="Main",Latitude=41.7m,Longitude=44.8m});
+leaf.Links.Add(new(){TargetId=catalog.Clients.Records[0].Id,Label="Supplier"});
+leaf.Metadata.Add(new(){Key="code",Value="01"});
+var folder=Directory.CreateTempSubdirectory();
+try{
+    catalog.Save(folder.FullName);
+    var saved=DirectoryStore.Read(folder.FullName);
+    var copy=saved.Clients.Records.Single(x=>x.Id==leaf.Id);
+    Assert(copy.Locations.Single().Longitude==44.8m&&copy.CategoryIds.Single()==cat.Id&&saved.Clients.Records.Count==100&&copy.IsTaxPayer==true,"Hierarchy and contacts round trip");
+    Assert(!File.ReadAllText(Path.Combine(folder.FullName,"Clients.xml")).Contains("0,128,255"),"Category file isolated");
+    var first=catalog.Clients.Records.Single(x=>x.ParentId==null);
+    first.ParentId=leaf.Id;Reject(catalog.Validate,"Cycle");first.ParentId=null;
+    first.ParentId=Guid.NewGuid();Reject(catalog.Validate,"Orphan parent");first.ParentId=null;
+    leaf.Links[0].TargetId=Guid.NewGuid();Reject(catalog.Validate,"Broken link");leaf.Links[0].TargetId=first.Id;
+    leaf.CategoryIds.Add(Guid.NewGuid());Reject(catalog.Validate,"Missing category");leaf.CategoryIds.RemoveAt(1);
+    cat.Color="0,256,1";Reject(catalog.Validate,"RGB out of range");cat.Color="0,0,0";
+    leaf.Phones[0].Value="555 123";Reject(catalog.Validate,"Unnormalized phone");leaf.Phones[0].Value="+12025550123";
+    leaf.Emails[0].Value="not-an-email";Reject(catalog.Validate,"Email");leaf.Emails[0].Value="a@example.org";
+    leaf.Locations[0].Latitude=91;Reject(catalog.Validate,"Coordinate");leaf.Locations[0].Latitude=45;
+    leaf.Phones.Add(new(){IsPrimary=true,Value="+12025550124",Label="Second"});Reject(catalog.Validate,"Multiple primaries");
+    leaf.Phones[1].IsPrimary=false;catalog.Validate();
+}
+finally{folder.Delete(true);}
 using var http=new HttpClient(new Fixture());
 var rs=new TaxpayerLookup(http);
 Assert(await rs.NameAsync("001234567")=="Example","RS name");

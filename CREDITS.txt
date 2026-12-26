@@ -1,0 +1,7 @@
+FatCow Farm-Fresh Web Icons by FatCow Web Hosting
+https://www.fatcow.com/free-icons • Creative Commons Attribution 3.0
+https://creativecommons.org/licenses/by/3.0/
+Original PNGs from https://cdnjs.cloudflare.com/ajax/libs/fatcow-icons/20130425/FatCow_Icons16x16/ embedded as base64 in Desktop/icons.txt.
+Map data © OpenStreetMap contributors https://www.openstreetmap.org/copyright
+Photon geocoding by komoot https://github.com/komoot/photon
+libphonenumber-csharp https://github.com/twcclegg/libphonenumber-csharp (Apache-2.0)

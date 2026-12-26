@@ -1,67 +1,154 @@
 using GLGOffice.Clients;
-using System.ComponentModel;
+using PhoneNumbers;
+using Address=GLGOffice.Clients.Location;
 
+internal sealed class EntryDialog:Form
+{
+    readonly TableLayoutPanel table=new(){Dock=DockStyle.Fill,ColumnCount=2,AutoScroll=true,Padding=new Padding(8)};
+    readonly Button ok=new(){Text="გამოყენება",Width=130,Height=32,Image=Art.Icon("disk"),TextImageRelation=TextImageRelation.ImageBeforeText};
+    public EntryDialog(string title)
+    {
+        Text=title;StartPosition=FormStartPosition.CenterParent;ClientSize=new(555,230);
+        table.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,150));table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
+        var buttons=new FlowLayoutPanel{FlowDirection=FlowDirection.RightToLeft,Height=44,Dock=DockStyle.Bottom};
+        var cancel=new Button{Text="გაუქმება",DialogResult=DialogResult.Cancel,Width=108,Height=32};
+        buttons.Controls.AddRange([cancel,ok]);AcceptButton=ok;CancelButton=cancel;Controls.AddRange([table,buttons]);
+    }
+    public void Row(string name,Control field)
+    {
+        int i=table.RowCount++;table.RowStyles.Add(new RowStyle(SizeType.Absolute,36));
+        table.Controls.Add(new Label{Text=name,AutoSize=true,Anchor=AnchorStyles.Left},0,i);
+        field.AccessibleName=name;field.Dock=DockStyle.Fill;table.Controls.Add(field,1,i);
+        ClientSize=new Size(555,Math.Min(620,100+table.RowCount*36));
+    }
+    public TextBox Field(string name,string? text){
+        var field=new TextBox{Text=text??""};Row(name,field);return field;
+    }
+    public bool Accept(Form owner,Action validate){
+        ok.Click+=(_,_)=>{try{validate();DialogResult=DialogResult.OK;}catch(Exception e){MessageBox.Show(this,e.Message,Text);}};
+        return ShowDialog(owner)==DialogResult.OK;
+    }
+}
 internal sealed partial class DirectoryForm
 {
-    CancellationTokenSource? request;
-    async void Lookup(object? sender,EventArgs args)
-    {
-        if(request!=null){request.Cancel();return;}
-        if(!clients.EndEdit() || Current is not Client c)return;
-        var button=(ToolStripButton)sender!;
-        var id=c.TaxId;
-        var original=c.Name;
-        using var cancel=request=new();
-        button.Text="გაუქმება";
-        try
-        {
-            var name=await new TaxpayerLookup().NameAsync(id??"",cancel.Token);
-            if(IsDisposed||cancel.IsCancellationRequested||Current!=c||!clients.EndEdit()||id!=c.TaxId||original!=c.Name)return;
-            if(MessageBox.Show(this,$"{name}\nგამოვიყენოთ ეს სახელი?","RS.ge",MessageBoxButtons.YesNo)==DialogResult.Yes)
-                clients.CurrentRow!.Cells["Name"].Value=name;
-        }
-        catch(Exception e){if(!IsDisposed&&!cancel.IsCancellationRequested)MessageBox.Show(this,e.Message,"RS.ge");}
-        finally{request=null;if(!IsDisposed)button.Text="RS.ge";}
+    static readonly PhoneNumberUtil PhoneUtil=PhoneNumberUtil.GetInstance();
+    static string PhoneText(string raw){
+        try{return PhoneUtil.Format(PhoneUtil.Parse(raw,"GE"),PhoneNumberFormat.INTERNATIONAL);}
+        catch(NumberParseException){return raw;}
     }
-
-    void Presets()
-    {
-        if(Current is not Client c)return;
-        using var form=new Form{Text=c.Name,ClientSize=new(730,420),StartPosition=FormStartPosition.CenterParent};
-        var tabs=new TabControl{Dock=DockStyle.Fill};
-        var save=new Button{Dock=DockStyle.Bottom,Text="გამოყენება",Height=34};
-        form.Controls.Add(tabs);form.Controls.Add(save);
-        DataGridView Add<T>(string title,List<T> rows,params string[] headers)
-        {
-            var page=new TabPage(title);
-            tabs.TabPages.Add(page);
-            var grid=Grid();
-            page.Controls.Add(grid);
-            grid.BindingContext=new();
-            grid.AllowUserToAddRows=grid.AllowUserToDeleteRows=true;
-            grid.DataSource=new BindingList<T>(rows);
-            for(int i=0;i<headers.Length;i++)grid.Columns[i].HeaderText=headers[i];
-            return grid;
-        }
-        var addresses=c.Addresses.Select(x=>x with {}).ToList();
-        var contacts=c.Contacts.Select(x=>x with {}).ToList();
-        var a=Add("მისამართები",addresses,"ნიშნული","ქალაქი","მისამართი");
-        var b=Add("კონტაქტები",contacts,"ნიშნული","პირი","ტელეფონი","ელფოსტა");
-        save.Click+=(_,_)=>{
-            foreach(var g in new[]{a,b})
-            {
-                if(!g.EndEdit())return;
-                g.BindingContext![g.DataSource!]!.EndCurrentEdit();
-            }
-            try
-            {
-                DirectoryStore.Encode(new ClientList{Records=[new Client{Id=c.Id,UpdatedUtc=DateTime.UtcNow,
-                    Name="Validation",Addresses=addresses,Contacts=contacts}]});
-            }
-            catch(Exception e){MessageBox.Show(form,e.Message);return;}
-            c.Addresses=addresses;c.Contacts=contacts;c.UpdatedUtc=DateTime.UtcNow;
-            dirty=true;status.Text="* "+folder;form.Close();
+    static string Normalize(string text,string country){
+        var n=PhoneUtil.Parse(text,country);
+        if(!PhoneUtil.IsValidNumber(n)||n.HasExtension)throw new InvalidDataException("შეამოწმეთ ნომერი და ქვეყანა.");
+        return PhoneUtil.Format(n,PhoneNumberFormat.E164);
+    }
+    void Page(string name,string icon,params string[] headers){
+        int index=lists.Count;
+        var page=new TabPage(name){ImageKey=icon,Padding=new Padding(4)};
+        var list=new ListView{Dock=DockStyle.Fill,SmallImageList=Art.Icons,FullRowSelect=true,MultiSelect=false,View=View.Details,
+            HideSelection=false,AccessibleName=name,HeaderStyle=ColumnHeaderStyle.Nonclickable};
+        foreach(var h in headers)list.Columns.Add(h,150);
+        list.Resize+=(_,_)=>{
+            int w=Math.Max(360,list.ClientSize.Width-24);
+            list.Columns[0].Width=w/4;list.Columns[1].Width=headers.Length==3?w/2:w*3/4;
+            if(headers.Length==3)list.Columns[2].Width=w/4;
         };
-        form.ShowDialog(this);
+        lists.Add(list);tabs.TabPages.Add(page);
+        var tools=Bar();
+        int Selected()=>list.SelectedIndices.Count>0?list.SelectedIndices[0]:-1;
+        void Edit(){if(Selected()>=0)Change(index,Selected());}
+        Tool(tools,"დამატება","add",()=>Change(index,-1));Tool(tools,"შეცვლა","pencil",Edit);
+        Tool(tools,"წაშლა","delete",()=>{
+            int i=Selected();if(i<0||current==null||MessageBox.Show(this,"წაიშალოს ჩანაწერი?",Text,MessageBoxButtons.YesNo)!=DialogResult.Yes)return;
+            var records=RowsFor(current,index);records.RemoveAt(i);
+            if(index<3&&records.Count>0&&!records.Cast<Contact>().Any(x=>x.IsPrimary))((Contact)records[0]!).IsPrimary=true;
+            ChangedRows();
+        });
+        if(index<3)Tool(tools,"ძირითადი","tag",()=>{
+            if(Selected()<0||current==null)return;
+            var rows=RowsFor(current,index);
+            foreach(Contact x in rows)x.IsPrimary=x==rows[Selected()];
+            ChangedRows();
+        });
+        list.DoubleClick+=(_,_)=>Run(Edit);page.Controls.AddRange([list,tools]);
     }
+    static System.Collections.IList RowsFor(Client c,int index)=>index switch{0=>c.Phones,1=>c.Emails,2=>c.Locations,3=>c.Metadata,_=>c.Links};
+    void FillLists(){
+        foreach(var list in lists)list.Items.Clear();
+        if(current==null)return;
+        for(int i=0;i<lists.Count;i++){
+            var list=lists[i];
+            foreach(var item in RowsFor(current,i)){
+                string[] cells=item switch{
+                    Contact x=>[(x.IsPrimary?"★ ":"")+x.Label,i==0?PhoneText(x.Value):x.Value,x is Address a?a.City??"":x.Person??""],
+                    Fact f=>[f.Key,f.Value],
+                    Relationship l=>[l.Label,db.Clients.Records.First(x=>x.Id==l.TargetId).ToString()],
+                    _=>[]};
+                var row=new ListViewItem(cells){ImageKey=tabs.TabPages[i].ImageKey};
+                if(item is Contact{IsPrimary:true})row.BackColor=Color.AliceBlue;
+                list.Items.Add(row);
+            }
+        }
+    }
+    void ChangedRows(){
+        Touch();FillLists();Rebuild();
+    }
+    void Change(int kind,int index)
+    {
+        var c=current;if(c==null)return;
+        var rows=RowsFor(c,kind);
+        object? old=index<0?null:rows[index];
+        using var dialog=new EntryDialog(tabs.TabPages[kind].Text);
+        var label=dialog.Field(kind==3?"ველი":"ნიშნული",old switch{Contact x=>x.Label,Fact f=>f.Key,Relationship l=>l.Label,_=>null});
+        void Unique(string text){
+            if(string.IsNullOrWhiteSpace(text))throw new InvalidDataException("შეავსეთ ველი");
+            if(kind!=4&&rows.Cast<object>().Any(r=>r!=old&&string.Equals(r is Fact f?f.Key:((Contact)r).Label,text.Trim(),StringComparison.OrdinalIgnoreCase)))
+                throw new InvalidDataException("ნიშნული მეორდება");
+        }
+        object? result=null;
+        if(kind==3){
+            var value=dialog.Field("მნიშვნელობა",(old as Fact)?.Value);
+            if(!dialog.Accept(this,()=>{Unique(label.Text);result=new Fact{Key=label.Text.Trim(),Value=Required(value)};}))return;
+        }else if(kind==4){
+            var target=MenuList("კლიენტი");
+            foreach(var other in db.Clients.Records.Where(x=>x!=c).OrderBy(x=>x.Name))target.Items.Add(other);
+            if(old is Relationship link)target.SelectedItem=db.Clients.Records.Find(x=>x.Id==link.TargetId);
+            dialog.Row("კლიენტი",target);
+            if(!dialog.Accept(this,()=>{
+                Unique(label.Text);
+                if(target.SelectedItem is not Client dest||c.Links.Any(x=>x!=old&&x.TargetId==dest.Id&&x.Label==label.Text.Trim()))throw new InvalidDataException("აირჩიეთ სხვა კლიენტი");
+                result=new Relationship{Label=label.Text.Trim(),TargetId=dest.Id};
+            }))return;
+        }else{
+            var before=old as Contact;
+            var primary=new CheckBox{Checked=rows.Count==0||before?.IsPrimary==true,Enabled=rows.Count!=0&&before?.IsPrimary!=true};
+            dialog.Row("ძირითადი",primary);
+            var region=MenuList("ქვეყანა");
+            if(kind==0){
+                string iso="GE";
+                if(before!=null)try{iso=PhoneUtil.GetRegionCodeForNumber(PhoneUtil.Parse(before.Value,"GE"))??"GE";}catch(NumberParseException){}
+                foreach(var k in PhoneUtil.GetSupportedRegions().Order()){
+                    string country;try{country=new System.Globalization.RegionInfo(k).EnglishName;}catch(ArgumentException){country=k;}
+                    int j=region.Items.Add($"{k}   +{PhoneUtil.GetCountryCodeForRegion(k)}   {country}");if(k==iso)region.SelectedIndex=j;
+                }
+                if(region.SelectedIndex<0)region.SelectedIndex=0;
+                dialog.Row("ქვეყანა",region);
+            }
+            var value=dialog.Field(tabs.TabPages[kind].Text,before?.Value);
+            var person=dialog.Field("პირი",before?.Person);
+            if(kind==0)value.Leave+=(_,_)=>{try{value.Text=PhoneText(Normalize(value.Text,region.Text[..2]));}catch(Exception){}};
+            AddressFields? address=kind==2?new AddressFields(dialog,value,before as Address):null;
+            if(!dialog.Accept(this,()=>{
+                Unique(label.Text);
+                Contact entry=address?.Build()??new Contact();
+                entry.IsPrimary=primary.Checked;entry.Label=label.Text.Trim();entry.Person=Optional(person.Text);
+                entry.Value=kind==0?Normalize(Required(value),region.Text[..2]):Required(value);
+                if(kind==1&&!Client.ValidEmail(entry.Value))throw new InvalidDataException("არასწორი ელფოსტა");
+                result=entry;
+            }))return;
+            if(primary.Checked)foreach(Contact x in rows)x.IsPrimary=false;
+        }
+        if(index<0)rows.Add(result);else rows[index]=result;
+        ChangedRows();
+    }
+    static string Required(TextBox t)=>Optional(t.Text)??throw new InvalidDataException("შეავსეთ ველი • "+t.AccessibleName);
 }

@@ -28,14 +28,15 @@ jobs:
       - run: dotnet run --project Checks -c Release --no-build
       - run: dotnet publish Desktop -c Release -r win-x64 --self-contained false -o artifacts/app
       - name: Package
+        timeout-minutes: 3
         shell: pwsh
         run: |
           $v = "${{ steps.version.outputs.version }}"
           New-Item -Type Directory artifacts/dist | Out-Null
           dotnet artifacts/app/GLGOffice.Clients.Desktop.dll --ui-smoke
           if ($LASTEXITCODE) { exit 1 }
-          Move-Item Clients.png artifacts/dist/
-          Copy-Item README.md,CHANGELOG.md artifacts/app/
+          Move-Item Clients*.png artifacts/dist/
+          Copy-Item README.md,CHANGELOG.md,CREDITS.txt artifacts/app/
           dotnet pack src/GLGOffice.Clients --no-build -c Release -o artifacts/dist
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Copy-Item src/GLGOffice.Clients/*.xsd artifacts/app/

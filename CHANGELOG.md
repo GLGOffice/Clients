@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.0-beta.4
+
+- Add recursive client relationships, shared RGB categories and validated contacts within V1.
+- Introduce a Georgian tree navigator, address map, Photon suggestions, reverse geocoding and international phone formatting.
+- Convert legacy presets on open and keep a backup on save. Upgrade Invoices to beta.5 before sync.
+
 ## 1.0.0-beta.3
 
 - Move the price contract and management to Invoices. Clients now reads and writes only Clients.xml. Update Invoices before syncing.

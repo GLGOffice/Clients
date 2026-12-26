@@ -27,4 +27,16 @@ RS.ge sends only the selected tax identifier to the Revenue Service on request. 
 
 ### Desktop preview
 
-![Client directory with sample addresses and contact counts](https://github.com/GLGOffice/Clients/releases/download/v1.0.0-beta.3/Clients.png)
+![Client directory with sample addresses and contact counts](https://github.com/GLGOffice/Clients/releases/download/v1.0.0-beta.4/Clients.png)
+
+## Organization directory · V1
+
+Start with a dedicated folder or the active Invoices desktop mirror. Use Ctrl+N for a root, the child action for a branch, Ctrl+F to find an entity, and Ctrl+S to save. New and edited records require a name and tax ID. Pick a parent from outside the current subtree. The tree can show the hierarchy, categories, country/region/city/district/street, creation day, modification day, a flat directory or labeled links. Each relationship is directed and separate from ownership.
+
+The [client schema](src/GLGOffice.Clients/Clients.v1.xsd) uses a flat set of GUID records with optional ParentId, allowing any depth without embedding or copying a subtree. Clients.Categories.xml uses [Categories.v1.xsd](src/GLGOffice.Clients/Categories.v1.xsd). Color is three decimal RGB channels from 0 through 255, for example 36,101,165. Clients store repeated CategoryId elements only. The library validates references, cycles, timestamps and one primary per nonempty contact type. A missing taxpayer flag means unknown. Dates are UTC, displayed in local time. Unknown original creation dates use the last recorded update.
+
+Telephone, Email and Location use label, value, isPrimary and optional person. The editor uses libphonenumber with a selectable country (Georgia initially) and saves E.164 numbers. The earlier combined presets are converted in memory. Review before saving. Unparseable contact strings move to metadata for manual correction. The desktop app copies the previous pair into .clients-backup before saving. Upgrade all readers to Clients beta.4 and Invoices beta.5 or later before syncing. Invoices owns prices and handles Drive synchronization.
+
+Open the address editor's map for suggestions. Typing in map search sends that query to Photon after a pause. Clicking a point sends coordinates to reverse geocode. The selected pin stays exact even if the nearest named feature is offset. Drag to pan or use arrow keys, plus/minus and Enter. Manually entered coordinates work offline. Public map and geocoder endpoints are for light interactive use. Configure GLGOFFICE_PHOTON and GLGOFFICE_TILES with trusted compatible base URLs for private deployments. Map data © OpenStreetMap contributors. See CREDITS.txt for attribution.
+
+![Categories and addresses](https://github.com/GLGOffice/Clients/releases/download/v1.0.0-beta.4/Clients-Categories.png)
