@@ -2,7 +2,7 @@ using GLGOffice.Clients;
 using System.ComponentModel;
 using System.Globalization;
 
-internal sealed class DirectoryForm : Form
+internal sealed partial class DirectoryForm : Form
 {
     [STAThread]
     static void Main()
@@ -44,6 +44,8 @@ internal sealed class DirectoryForm : Form
             store.Clients.Records.Add(new(){Id=Guid.NewGuid(),UpdatedUtc=DateTime.UtcNow});
             Bind(true);clients.CurrentCell=clients.Rows[clients.Rows.Count-1].Cells["Name"];clients.BeginEdit(true);
         });
+        ActionButton("მისამართები და კონტაქტები",Presets);
+        var rs=new ToolStripButton("RS.ge");bar.Items.Add(rs);rs.Click+=Lookup;
         ActionButton("+ ფასი",()=>{
             if(Current is not Client c)return;
             string sku=Microsoft.VisualBasic.Interaction.InputBox("არტიკული",Text).Trim();

@@ -23,3 +23,24 @@ try
     db.Clients.Records.Add(db.Clients.Records[0]);Reject(()=>DirectoryStore.Encode(db.Clients),"Reject duplicate GUID");
 }
 finally{root.Delete(true);}
+
+var sample=new ClientList{Records=[new Client{Id=Guid.NewGuid(),UpdatedUtc=DateTime.UtcNow,Name="Test",
+    Addresses=[new(){Label="Office",City="A",Address="1"},new(){Label="Depot",City="B",Address="2"}],
+    Contacts=[new(){Label="Sales",Person="A",Phone="01"},new(){Label="Shipping",Person="B",Phone="02"}]}]};
+var parsed=DirectoryStore.Parse<ClientList>(DirectoryStore.Encode(sample)).Records.Single();
+Assert(parsed.Contacts[1].Phone=="02"&&parsed.Addresses[1].Address=="2","V1 presets");
+sample.Records[0].Contacts[1].Label=" sales ";
+Reject(()=>DirectoryStore.Encode(sample),"Duplicate preset");
+using var http=new HttpClient(new Fixture());
+var rs=new TaxpayerLookup(http);
+Assert(await rs.NameAsync("001234567")=="Example","RS name");
+Reject(()=>rs.NameAsync("123456789").GetAwaiter().GetResult(),"HTTP 200 error");
+class Fixture:HttpMessageHandler
+{
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage req,CancellationToken token)
+    {
+        var body=await req.Content!.ReadAsStringAsync(token);
+        return new(){Content=new StringContent(body.Contains("\"IdentCode\":\"001234567\"")?
+            """[{"FullName":"Example"}]""":"""{"Status":-1}""")};
+    }
+}
