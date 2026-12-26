@@ -1,0 +1,7 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/GLGOffice.Clients/GLGOffice.Clients.csproj" />
+  </Folder>
+  <Project Path="Checks/Checks.csproj" />
+  <Project Path="Desktop/Desktop.csproj" />
+</Solution>
