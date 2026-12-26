@@ -24,3 +24,7 @@ Use Conventional Commits. Set Version in Directory.Build.props and add a matchin
 City, Address and Phone remain the defaults. Each Client can additionally contain repeated AddressPreset (Label, City, Address) followed by ContactPreset (Label, Person, Phone, optional Email). Labels are unique within each group. Presets merge together with their client by updatedUtc. Upgrade all readers before using presets as older strict validators reject unknown elements.
 
 RS.ge sends only the selected tax identifier to the Revenue Service on request. Confirm the returned legal name before saving. This does not establish VAT registration.
+
+### Desktop preview
+
+![Client directory with sample addresses and contact counts](https://github.com/GLGOffice/Clients/releases/download/v1.0.0-beta.3/Clients.png)
