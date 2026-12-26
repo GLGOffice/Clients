@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.0-beta.5
+
+- Restore classic Windows menus, system toolbars, framed record fields, category swatches and full-width contact tabs with counts.
+- Keep tree expansion per view and add search shortcuts, group counts, context actions and keyboard contact editing.
+
 ## 1.0.0-beta.4
 
 - Add recursive client relationships, shared RGB categories and validated contacts within V1.
