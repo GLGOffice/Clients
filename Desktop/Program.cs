@@ -5,14 +5,16 @@ using System.Globalization;
 internal sealed partial class DirectoryForm : Form
 {
     [STAThread]
-    static void Main()
+    static void Main(string[] args)
     {
         CultureInfo.CurrentCulture=CultureInfo.InvariantCulture;
         ApplicationConfiguration.Initialize();
-        Application.Run(new DirectoryForm());
+        using var app=new DirectoryForm();
+        if(args.Contains("--ui-smoke")){app.Verify();return;}
+        Application.Run(app);
     }
 
-    readonly DataGridView clients=Grid(), prices=Grid();
+    readonly DataGridView clients=Grid();
     readonly ToolStripStatusLabel status=new();
     DirectoryStore store=new();
     string? folder;
@@ -24,13 +26,17 @@ internal sealed partial class DirectoryForm : Form
     DirectoryForm()
     {
         Text="GLGOffice • კლიენტები";ClientSize=new(1050,650);MinimumSize=new(780,460);
-        var split=new SplitContainer{Orientation=Orientation.Horizontal,Dock=DockStyle.Fill,Height=600,SplitterDistance=340};
-        split.Panel1.Controls.Add(clients);split.Panel2.Controls.Add(prices);
+        clients.AccessibleName="კლიენტების სია";
+        clients.AutoSizeColumnsMode=DataGridViewAutoSizeColumnsMode.DisplayedCells;
+        clients.AutoSizeRowsMode=DataGridViewAutoSizeRowsMode.AllCells;
+        var details=new Label{Dock=DockStyle.Bottom,Height=38,Padding=new Padding(8),BackColor=Color.AliceBlue,AccessibleName="კონტაქტები"};
+        clients.SelectionChanged+=(_,_)=>details.Text=Current is Client c
+            ? $"{c.Name}     •     მისამართები {c.Addresses.Count}     •     კონტაქტები {c.Contacts.Count}" : "";
         var bar=new ToolStrip{GripStyle=ToolStripGripStyle.Hidden};
         var strip=new StatusStrip();strip.Items.Add(status);
-        Controls.Add(split);Controls.Add(bar);Controls.Add(strip);
+        Controls.Add(clients);Controls.Add(details);Controls.Add(bar);Controls.Add(strip);
         void ActionButton(string label,Action action)=>bar.Items.Add(label,null,(_,_)=>{
-            try{if(!clients.EndEdit()||!prices.EndEdit())return;action();}
+            try{if(!clients.EndEdit())return;action();}
             catch(Exception ex){MessageBox.Show(this,ex.Message,Text);}
         });
         ActionButton("საქაღალდე…",()=>{
@@ -46,31 +52,20 @@ internal sealed partial class DirectoryForm : Form
         });
         ActionButton("მისამართები და კონტაქტები",Presets);
         var rs=new ToolStripButton("RS.ge");bar.Items.Add(rs);rs.Click+=Lookup;
-        ActionButton("+ ფასი",()=>{
-            if(Current is not Client c)return;
-            string sku=Microsoft.VisualBasic.Interaction.InputBox("არტიკული",Text).Trim();
-            if(sku=="")return;
-            string key=Contract.Product(sku,"",null);
-            if(store.Prices.Records.Any(p=>p.ClientId==c.Id&&p.ProductKey==key))throw new InvalidDataException("არტიკული უკვე არსებობს");
-            store.Prices.Records.Add(new(){ClientId=c.Id,ProductKey=key,UpdatedUtc=DateTime.UtcNow});
-            ShowPrices();dirty=true;
-            prices.CurrentCell=prices.Rows[prices.Rows.Count-1].Cells["Amount"];prices.BeginEdit(true);
-        });
         ActionButton("შენახვა",()=>{if(folder!=null){store.Save(folder);Bind();}});
-        clients.SelectionChanged+=(_,_)=>{if(!loading)ShowPrices();};
-        foreach(var grid in new[]{clients,prices})
+        var grid=clients;
         {
             grid.CurrentCellDirtyStateChanged+=(_,_)=>{if(!loading&&grid.IsCurrentCellDirty)dirty=true;};
             grid.CellValueChanged+=(_,e)=>{
                 if(loading||e.RowIndex<0)return;
                 if(grid.Rows[e.RowIndex].DataBoundItem is Client c)c.UpdatedUtc=DateTime.UtcNow;
-                if(grid.Rows[e.RowIndex].DataBoundItem is LastPrice p)p.UpdatedUtc=DateTime.UtcNow;
+
                 dirty=true;status.Text="* "+folder;
             };
             grid.DataError+=(_,e)=>{e.Cancel=true;status.Text=e.Exception?.Message;};
         }
         FormClosing+=(_,e)=>e.Cancel=!Discard();
-        status.Text="აირჩიეთ საქაღალდე • Clients.xml / Prices.xml";
+        status.Text="აირჩიეთ საქაღალდე • Clients.xml";
     }
     bool Discard()=>!dirty||MessageBox.Show(this,"გაუქმდეს ცვლილებები?",Text,MessageBoxButtons.YesNo)==DialogResult.Yes;
     void Bind(bool changed=false)
@@ -81,18 +76,18 @@ internal sealed partial class DirectoryForm : Form
         clients.Columns["UpdatedUtc"]!.ReadOnly=true;
         string[] labels=["ID","განახლდა UTC","არქივი","სახელი","ბრენდი","ს/კ","ქალაქი","მისამართი","ტელეფონი"];
         for(int i=0;i<labels.Length;i++)clients.Columns[i].HeaderText=labels[i];
-        dirty=changed;loading=false;ShowPrices();status.Text=(dirty?"* ":"")+folder;
+        dirty=changed;loading=false;status.Text=(dirty?"* ":"")+folder;
     }
-    void ShowPrices()
+    void Verify()
     {
-        loading=true;
-        prices.DataSource=store.Prices.Records.Where(p=>p.ClientId==Current?.Id).ToList();
-        prices.Columns["ClientId"]!.Visible=false;
-        foreach(DataGridViewColumn col in prices.Columns)col.ReadOnly=col.Name!="Amount";
-        prices.Columns["ProductKey"]!.HeaderText="პროდუქტი";
-        prices.Columns["Amount"]!.HeaderText="ბოლო ფასი";
-        prices.Columns["Currency"]!.HeaderText="ვალუტა";
-        prices.Columns["UpdatedUtc"]!.HeaderText="განახლდა UTC";
-        loading=false;
+        var now=new DateTime(2026,12,26,10,0,0,DateTimeKind.Utc);
+        foreach(var name in new[]{"Demo Supply","სატესტო კლიენტი","Example Workshop"})
+            store.Clients.Records.Add(new(){Id=Guid.NewGuid(),Name=name,UpdatedUtc=now,City="თბილისი",Phone="000 00 00 00",
+                Addresses=[new(){Label="Office",City="თბილისი",Address="Demo 1"}]});
+        Show();Bind();Application.DoEvents();
+        if(clients.RowCount!=3||clients.Columns.Contains("Prices"))throw new InvalidOperationException();
+        using var image=new Bitmap(Width,Height);
+        DrawToBitmap(image,new Rectangle(Point.Empty,Size));
+        image.Save("Clients.png",System.Drawing.Imaging.ImageFormat.Png);
     }
 }
