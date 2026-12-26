@@ -9,7 +9,7 @@ internal static class Program
         CultureInfo.CurrentCulture=CultureInfo.InvariantCulture;
         ApplicationConfiguration.Initialize();
         using var app=new DirectoryForm();
-        if(args.Contains("--ui-smoke")){app.Verify();return;}
+        if(args.Contains("--ui-smoke")){try{app.Verify();}catch(Exception ex){File.WriteAllText("ui-error.txt",ex.ToString());Environment.ExitCode=1;}return;}
         Application.Run(app);
     }
 }
@@ -57,7 +57,7 @@ internal sealed partial class DirectoryForm : Form
     static ToolStrip Bar()=>new(){GripStyle=ToolStripGripStyle.Hidden,Padding=new Padding(3),ImageScalingSize=new Size(16,16)};
     void Run(Action a){try{a();}catch(Exception e){MessageBox.Show(this,e.Message,Text,MessageBoxButtons.OK,MessageBoxIcon.Warning);}}
     void Tool(ToolStrip b,string label,string icon,Action act)=>b.Items.Add(new ToolStripButton(label,Art.Icon(icon),(_,_)=>Run(act)){AccessibleName=label,ToolTipText=label});
-    DirectoryForm()
+    internal DirectoryForm()
     {
         Text="GLGOffice  •  კლიენტები";Font=new Font("Segoe UI",9.5f);AutoScaleMode=AutoScaleMode.Dpi;
         ClientSize=new(1120,690);MinimumSize=new(940,590);StartPosition=FormStartPosition.CenterScreen;

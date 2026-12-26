@@ -19,9 +19,9 @@ Timestamps are UTC. The latest edit wins per client. A save re-reads on-disk rec
 
 Use Conventional Commits. Set Version in Directory.Build.props and add a matching changelog heading. A new prerelease version on main publishes once after checks pass. For a stable release push a matching vX.Y.Z tag. The workflow ships the Windows app, NuGet library and SHA-256 manifest to GitHub Releases.
 
-### Optional V1 presets
+### Earlier V1 files
 
-City, Address and Phone remain the defaults. Each Client can additionally contain repeated AddressPreset (Label, City, Address) followed by ContactPreset (Label, Person, Phone, optional Email). Labels are unique within each group. Presets merge together with their client by updatedUtc. Upgrade all readers before using presets as older strict validators reject unknown elements.
+The earlier defaults were City, Address and Phone. Older clients may contain repeated AddressPreset (Label, City, Address) followed by ContactPreset (Label, Person, Phone, optional Email). Labels are unique within each group. Presets merge together with their client by updatedUtc. Upgrade all readers before using presets as older strict validators reject unknown elements.
 
 RS.ge sends only the selected tax identifier to the Revenue Service on request. Confirm the returned legal name before saving. This does not establish VAT registration.
 

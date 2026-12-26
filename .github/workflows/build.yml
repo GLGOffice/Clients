@@ -34,6 +34,7 @@ jobs:
           $v = "${{ steps.version.outputs.version }}"
           New-Item -Type Directory artifacts/dist | Out-Null
           dotnet artifacts/app/GLGOffice.Clients.Desktop.dll --ui-smoke
+          if (Test-Path ui-error.txt) { Get-Content ui-error.txt; exit 1 }
           if ($LASTEXITCODE) { exit 1 }
           Move-Item Clients*.png artifacts/dist/
           Copy-Item README.md,CHANGELOG.md,CREDITS.txt artifacts/app/
