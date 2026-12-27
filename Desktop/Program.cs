@@ -74,7 +74,7 @@ internal sealed partial class DirectoryForm : Form
     static ComboBox MenuList(string name)=>new(){DropDownStyle=ComboBoxStyle.DropDownList,AccessibleName=name,Dock=DockStyle.Top,DropDownWidth=340};
     static TextBox Input(string name)=>new(){PlaceholderText=name,AccessibleName=name,Dock=DockStyle.Top};
     static ToolStrip Bar()=>new(){Renderer=Office.Renderer,Font=Office.Toolbar,Padding=new Padding(3,3,3,3),ForeColor=Office.Ink,ImageScalingSize=new Size(16,16)};
-    void Run(Action a){try{a();}catch(Exception e){MessageBox.Show(this,e.Message,Text,MessageBoxButtons.OK,MessageBoxIcon.Warning);}}
+    void Run(Action a){try{if(FinishField(true))a();}catch(Exception e){MessageBox.Show(this,e.Message,Text,MessageBoxButtons.OK,MessageBoxIcon.Warning);}}
     ToolStripButton Tool(ToolStrip b,string label,string icon,Action act){
         var button=new ToolStripButton(label,Art.Icon(icon),(_,_)=>Run(act)){AccessibleName=label,ToolTipText=label};
         b.Items.Add(button);return button;
@@ -102,6 +102,7 @@ internal sealed partial class DirectoryForm : Form
         Page("კავშირები","link","კავშირი","კლიენტი");
         BuildSummary();
         Luna.StyleTabs(tabs);
+        InstallInline();
         tree.AfterSelect+=(_,e)=>{if(!loading)Visit(e.Node);};
         mode.SelectedIndexChanged+=(_,_)=>Rebuild();
         level.SelectedIndexChanged+=(_,_)=>Rebuild();
@@ -124,7 +125,7 @@ internal sealed partial class DirectoryForm : Form
                 BeginInvoke(new Action(()=>Rebuild()));
             }
         };
-        FormClosing+=(_,e)=>{if(!ConfirmPendingChanges())e.Cancel=true;else request?.Cancel();};
+        FormClosing+=(_,e)=>{if(!FinishField(true)||!ConfirmPendingChanges())e.Cancel=true;else request?.Cancel();};
         Rebuild();
     }
     static string? Optional(string? value)=>string.IsNullOrWhiteSpace(value)?null:value.Trim();
@@ -202,8 +203,26 @@ internal sealed partial class DirectoryForm : Form
         db.Save(folder);drafts.Clear();pendingClients.Clear();changes=false;EditIdentity(false,false);SelectEntity(db.Clients.Records.Find(c=>c.Id==id));Rebuild();
     }
     protected override bool ProcessCmdKey(ref Message msg,Keys key){
+        if(editingField!=null){
+            if(key==Keys.Escape){FinishField(false);return true;}
+            if(key is Keys.Enter or Keys.F2){FinishField(true);return true;}
+            if(key==Keys.Tab||key==(Keys.Shift|Keys.Tab)){
+                if(FinishField(true))SelectNextControl(ActiveControl,key==Keys.Tab,true,true,true);
+                return true;
+            }
+            if(key==(Keys.Control|Keys.S)){Run(Save);return true;}
+        }
+        if(key==(Keys.Alt|Keys.F2)&&current!=null){
+            if(identityEditor.Visible){legal.Focus();legal.SelectAll();}
+            else StartField(recordTitle,InlineField.Name(current));
+            return true;
+        }
         if(key==Keys.F2&&current!=null){
-            EditIdentity(!identityEditor.Visible);return true;
+            var list=lists.Prepend(summary).FirstOrDefault(l=>l.Focused);
+            if(list!=null&&list.SelectedItems.Count>0){
+                if(!StartRow(list)&&list==summary)Run(OpenSummary);
+            }else EditIdentity(!identityEditor.Visible);
+            return true;
         }
         if(key==Keys.F6){
             if(tree.ContainsFocus||search.ContainsFocus||mode.ContainsFocus||level.ContainsFocus){

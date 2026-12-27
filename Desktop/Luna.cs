@@ -79,7 +79,7 @@ internal static class Luna
     {
         if(Office.Contrast)return;
         tabs.DrawMode=TabDrawMode.OwnerDrawFixed;
-        tabs.Padding=new Point(6,5);
+        tabs.Padding=new Point(7,5);
         tabs.DrawItem+=(_,e)=>{
             if(e.Index<0||e.Index>=tabs.TabCount)return;
             var page=tabs.TabPages[e.Index];
@@ -91,13 +91,13 @@ internal static class Luna
                 using var gold=new SolidBrush(Color.FromArgb(248,164,25));
                 g.FillRectangle(gold,r.Left,r.Top,r.Width,px(3));
             }else Chrome(g,r);
-            int left=r.Left+px(4);
+            int left=r.Left+px(3);
             if(Art.Icons.Images.ContainsKey(page.ImageKey)){
                 int side=px(16);
                 Art.Icons.Draw(g,left,r.Top+(r.Height-side)/2,side,side,Art.Icons.Images.IndexOfKey(page.ImageKey));
-                left+=px(18);
+                left+=px(17);
             }
-            TextRenderer.DrawText(g,page.Text,tabs.Font,Rectangle.FromLTRB(left,r.Top+1,r.Right-1,r.Bottom),
+            TextRenderer.DrawText(g,page.Text,tabs.Font,Rectangle.FromLTRB(left,r.Top+1,r.Right+2,r.Bottom),
                 Office.Ink,TextFormatFlags.VerticalCenter|TextFormatFlags.NoPrefix|TextFormatFlags.NoPadding|TextFormatFlags.SingleLine);
             if(active&&tabs.Focused)ControlPaint.DrawFocusRectangle(g,Rectangle.Inflate(r,-3,-3));
         };
@@ -115,7 +115,7 @@ internal static class Luna
             e.Graphics.DrawLine(edge,r.X,r.Bottom-1,r.Right,r.Bottom-1);
             e.Graphics.DrawLine(Pens.White,r.Left,r.Y,r.Left,r.Bottom-2);
             TextRenderer.DrawText(e.Graphics,e.Header?.Text,list.Font,Rectangle.Inflate(r,-4,0),Office.Ink,
-                TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix|TextFormatFlags.EndEllipsis);
+                TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix|TextFormatFlags.EndEllipsis|TextFormatFlags.NoPadding);
         };
         list.DrawItem+=(_,e)=>e.DrawDefault=true;
         list.DrawSubItem+=(_,e)=>e.DrawDefault=true;

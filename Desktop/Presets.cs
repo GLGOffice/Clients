@@ -5,11 +5,15 @@ using Address=GLGOffice.Clients.Location;
 internal sealed partial class DirectoryForm
 {
     static readonly PhoneNumberUtil PhoneUtil=PhoneNumberUtil.GetInstance();
-    static string PhoneText(string raw){
+    internal static string PhoneText(string raw){
         try{return PhoneUtil.Format(PhoneUtil.Parse(raw,"GE"),PhoneNumberFormat.INTERNATIONAL);}
         catch(NumberParseException){return raw;}
     }
-    static string Normalize(string text,string country){
+    internal static string PhoneCountry(string value){
+        try{return PhoneUtil.GetRegionCodeForNumber(PhoneUtil.Parse(value,"GE"))??"GE";}
+        catch(NumberParseException){return "GE";}
+    }
+    internal static string Normalize(string text,string country){
         PhoneNumber n;
         try{n=PhoneUtil.Parse(text,country);}
         catch(NumberParseException){throw new InvalidDataException("შეამოწმეთ ნომერი და ქვეყანა.");}
@@ -24,7 +28,7 @@ internal sealed partial class DirectoryForm
         Office.Dress(list);
         foreach(var h in headers)list.Columns.Add(h,150);
         list.Resize+=(_,_)=>{
-            int w=Math.Max(360,list.ClientSize.Width-24);
+            int w=Math.Max(360,list.ClientSize.Width-5);
             list.Columns[0].Width=w/4;list.Columns[1].Width=headers.Length==3?w/2:w*3/4;
             if(headers.Length==3)list.Columns[2].Width=w/4;
         };
@@ -66,7 +70,9 @@ internal sealed partial class DirectoryForm
         }
         refreshActions.Add(UpdateActions);
         list.SelectedIndexChanged+=(_,_)=>UpdateActions();UpdateActions();
-        list.ItemActivate+=(_,_)=>Run(Edit);
+        var quick=Tool(tools,"F2","application_edit",()=>StartRow(list));
+        quick.ToolTipText=quick.AccessibleName="ადგილზე შეცვლა (F2)";
+        UpdateActions();
         list.KeyDown+=(_,e)=>{
             if(e.KeyData==(Keys.Control|Keys.C)){copy.PerformClick();e.SuppressKeyPress=true;}
             if(e.KeyCode==Keys.Insert){tools.Items[0].PerformClick();e.SuppressKeyPress=true;}
@@ -140,8 +146,7 @@ internal sealed partial class DirectoryForm
             ComboBox? region=null;
             if(kind==0){
                 region=MenuList("ქვეყანა");
-                string iso="GE";
-                if(before!=null)try{iso=PhoneUtil.GetRegionCodeForNumber(PhoneUtil.Parse(before.Value,"GE"))??"GE";}catch(NumberParseException){}
+                string iso=before==null?"GE":PhoneCountry(before.Value);
                 foreach(var k in PhoneUtil.GetSupportedRegions().Order()){
                     string country;try{country=new System.Globalization.RegionInfo(k).EnglishName;}catch(ArgumentException){country=k;}
                     int j=region.Items.Add($"{k}   +{PhoneUtil.GetCountryCodeForRegion(k)}   {country}");if(k==iso)region.SelectedIndex=j;

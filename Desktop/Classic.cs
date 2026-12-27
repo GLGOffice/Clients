@@ -138,13 +138,10 @@ internal sealed partial class DirectoryForm
         recordTitle=text;
         identity.ParentRequested+=Reveal;
         identity.CategoriesRequested+=ChooseTags;
-        identity.TaxId.Click+=(_,_)=>{EditIdentity(true);vat.Focus();vat.SelectAll();};
-        identity.Trader.Click+=(_,_)=>{EditIdentity(true);trade.Focus();trade.SelectAll();};
-        identity.Payer.Click+=(_,_)=>{EditIdentity(true);tax.Focus();tax.DroppedDown=true;};
         caption.Controls.AddRange([recordState,new Panel{Dock=DockStyle.Right,Width=6,BackColor=Color.Transparent},editIdentity]);
         editIdentity.Dock=DockStyle.Right;recordTitle.BringToFront();
-        editIdentity.Click+=(_,_)=>EditIdentity(!identityEditor.Visible);
-        recordTitle.DoubleClick+=(_,_)=>EditIdentity(true);
+        editIdentity.Click+=(_,_)=>Run(()=>EditIdentity(!identityEditor.Visible));
+        recordTitle.AccessibleDescription="დასახელების შეცვლა (Alt+F2)";
         var top=identityEditor;
         var header=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=4,RowCount=4};
         header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));

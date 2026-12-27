@@ -108,6 +108,23 @@ internal sealed partial class DirectoryForm
         search.Text="+995 555 12 34";Check(matches==1&&current==root,"Formatted phone");
         search.Clear();Reveal(root);Check(tree.SelectedNode?.Tag==root,"Locate");
         PageShot(0,-1,DetailMode.Contacts,"");
+        using(var icon=TagArt.Paint(Color.FromArgb(18,141,58))){
+            using var original=(Bitmap)Art.Icon("tag_red");
+            int changed=0;
+            for(int x=0;x<16;x++)for(int y=0;y<16;y++){
+                var a=original.GetPixel(x,y);var b=icon.GetPixel(x,y);
+                Check(a.A==b.A,"Tag transparency");
+                if(a.A==255&&a.GetSaturation()>.15f&&b.G>b.R)changed++;
+                if(a.A==255&&a.GetSaturation()<=.15f)Check(a==b,"Neutral tag pixels");
+            }
+            Check(changed>4,"Tinted tag body");
+        }
+        identity.Trader.PerformClick();
+        Check(inline.Visible&&inline.Input.Focused,"Inline brand focus");
+        inline.Input.Text="Demo Market";Capture(this,"-InlineBrand");
+        FinishField(false);
+        Check(root.TradeName=="Demo"&&!dirty,"Escape preserves the brand");
+        tree.Focus();
         var msg=new Message();
         Check(ProcessCmdKey(ref msg,Keys.F2)&&legal.Visible&&categories.Visible,"F2 edits identity");
         Capture(this,"-Edit");
@@ -125,6 +142,7 @@ internal sealed partial class DirectoryForm
         Capture(this,"-Members");
         members.Items[0].Selected=true;OpenMember();Check(current==root&&editor.Visible,"Open group member");
         level.SelectedIndex=2;
+        PageShot(5,-1,DetailMode.Tags,"-Tags");
         PageShot(2,1,DetailMode.Email,"-Location");
         PageShot(3,3,DetailMode.Dates,"-Created");
         PageShot(4,0,DetailMode.Address,"-Modified");
@@ -161,6 +179,18 @@ internal sealed partial class DirectoryForm
             Capture(map,"-Map");
             map.Close();
         }
+        Reveal(root);tabs.SelectedIndex=0;
+        summary.Focus();summary.Items[2].Selected=summary.Items[2].Focused=true;
+        Check(ProcessCmdKey(ref msg,Keys.F2)&&inline.Visible,"F2 on overview");
+        inline.Input.Text="office@";
+        Check(!FinishField(true)&&inline.Visible&&root.Emails[0].Value=="office@example.org","Invalid email stays in the field");
+        Capture(this,"-InlineInvalid");
+        inline.Input.Text="contact@example.org";
+        Capture(this,"-InlineEmail");
+        Check(ProcessCmdKey(ref msg,Keys.Escape)&&!dirty&&root.Emails[0].Value=="office@example.org","Cancel inline email");
+        identity.TaxId.PerformClick();inline.Input.Text=branch.TaxId;
+        Check(!FinishField(true)&&root.TaxId=="000000001","Inline duplicate VAT guard");
+        FinishField(false);
         Add(branch.Id);legal.Text="საბურთალოს ფილიალი";vat.Text="000000007";Rebuild();Capture(this,"-New");
         Check(current?.ParentId==branch.Id&&dirty&&firstContact.Visible&&!summary.Visible,"Child creation and first contact actions");
         DialogShot("-Unsaved",()=>ConfirmPendingChanges());
@@ -179,12 +209,19 @@ internal sealed partial class DirectoryForm
         EditIdentity(true);Application.DoEvents();
         Check(legal.Visible&&legal.Width>100&&categories.ClientSize.Width>100&&tabs.ClientSize.Height>85,"Minimum usable editor size");
         Capture(this,"-Minimum");
+        EditIdentity(false);
+        lists[0].Focus();lists[0].Items[0].Selected=true;
+        Check(StartRow(lists[0]),"Inline phone");
+        inline.Input.Text="555 12 34 57";
+        Check(FinishField(true)&&root.Phones[0].Value=="+995555123457","Inline normalized phone");
+        identity.Trader.PerformClick();inline.Input.Text="New brand";
+        Check(FinishField(true)&&root.TradeName=="New brand"&&trade.Text==root.TradeName,"Commit and rebind brand");
         var temp=Directory.CreateTempSubdirectory("GLGOffice-Clients-");
         try{
             folder=temp.FullName;
             Save();
             LoadFolder(temp.FullName);
-            Check(!dirty&&current?.Id==root.Id&&current.Phones[1].IsPrimary&&current.CategoryIds.Count==2,"Save and reopen");
+            Check(!dirty&&current?.Id==root.Id&&current.Phones[1].IsPrimary&&current.Phones[0].Value=="+995555123457"&&current.TradeName=="New brand"&&current.CategoryIds.Count==2,"Save and reopen");
             Size=MinimumSize;Application.DoEvents();
             Check(split.Panel2.Right<=split.ClientSize.Width&&tabs.GetTabRect(tabs.TabCount-1).Right<=tabs.Width,"Minimum editor width");
         }finally{temp.Delete(true);}

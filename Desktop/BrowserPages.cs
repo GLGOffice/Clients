@@ -30,7 +30,7 @@ internal sealed partial class DirectoryForm
         });
         foreach(string caption in new[]{"კლიენტი","ს/კ","ტელეფონი","ქალაქი"})members.Columns.Add(caption);
         members.Resize+=(_,_)=>{
-            int w=Math.Max(500,members.ClientSize.Width-20);
+            int w=Math.Max(500,members.ClientSize.Width-5);
             members.Columns[0].Width=w*37/100;
             members.Columns[1].Width=w*17/100;
             members.Columns[2].Width=w*26/100;

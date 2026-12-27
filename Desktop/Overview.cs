@@ -10,7 +10,7 @@ internal sealed partial class DirectoryForm
     readonly Panel firstContact=new(){Dock=DockStyle.Fill,BackColor=Office.Paper,BorderStyle=BorderStyle.Fixed3D};
     readonly List<TabPage> recordTabs=[];
     readonly List<Action> refreshActions=[];
-    ToolStripButton openSummary=null!,copySummary=null!;
+    ToolStripButton openSummary=null!,copySummary=null!,editSummary=null!;
 
     void BuildSummary()
     {
@@ -51,6 +51,8 @@ internal sealed partial class DirectoryForm
         create.DropDownItems.Add("ქვეკლიენტი",Art.Icon("user_add"),(_,_)=>Run(()=>{
             if(current!=null)Add(current.Id);
         }));
+        editSummary=Tool(tools,"შეცვლა","pencil",()=>StartRow(summary));
+        editSummary.ToolTipText="ადგილზე შეცვლა (F2)";
         openSummary=Tool(tools,"გახსნა","folder",OpenSummary);
         copySummary=Tool(tools,"კოპირება","page_copy",()=>{
             if(summary.SelectedItems.Count==0)return;
@@ -60,14 +62,16 @@ internal sealed partial class DirectoryForm
         });
         foreach(var name in new[]{"ტიპი","ნიშნული","მნიშვნელობა","პირი / ქალაქი"})summary.Columns.Add(name);
         summary.Resize+=(_,_)=>{
-            int w=Math.Max(490,summary.ClientSize.Width-18);
+            int w=Math.Max(490,summary.ClientSize.Width-4);
             summary.Columns[0].Width=w*21/100;
             summary.Columns[1].Width=w*23/100;
             summary.Columns[2].Width=w*38/100;
-            summary.Columns[3].Width=w*18/100;
+            summary.Columns[3].Width=w-summary.Columns[0].Width-summary.Columns[1].Width-summary.Columns[2].Width;
         };
-        summary.SelectedIndexChanged+=(_,_)=>openSummary.Enabled=copySummary.Enabled=summary.SelectedItems.Count>0;
-        summary.ItemActivate+=(_,_)=>Run(OpenSummary);
+        summary.SelectedIndexChanged+=(_,_)=>{
+            openSummary.Enabled=copySummary.Enabled=summary.SelectedItems.Count>0;
+            editSummary.Enabled=summary.SelectedItems.Count>0&&summary.SelectedItems[0].Tag is ListViewItem;
+        };
         summary.KeyDown+=(_,e)=>{
             if(e.KeyData==(Keys.Control|Keys.C)){copySummary.PerformClick();e.SuppressKeyPress=true;}
             if(e.KeyCode==Keys.Insert){create.ShowDropDown();e.SuppressKeyPress=true;}
@@ -94,7 +98,7 @@ internal sealed partial class DirectoryForm
         summary.BeginUpdate();
         try{
             summary.Items.Clear();
-            openSummary.Enabled=copySummary.Enabled=false;
+            openSummary.Enabled=copySummary.Enabled=editSummary.Enabled=false;
             if(current==null)return;
             string? previousType=null;
             bool tinted=true;
