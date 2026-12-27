@@ -18,6 +18,12 @@ internal sealed class DirectoryBrowser : Panel
     readonly DirectoryPreview preview=new();
     readonly Button reset=Office.Button("გასუფთავება","cancel",125);
     readonly ToolStripButton allLetters=new("ყველა");
+    readonly ToolStripButton togglePreview=new("დეტალები",Art.Icon("application_form_edit")){
+        CheckOnClick=true,Checked=true,Alignment=ToolStripItemAlignment.Right,Overflow=ToolStripItemOverflow.Never,
+        ToolTipText="დეტალების ჩვენება  (Alt+P)",AccessibleName="დეტალების ჩვენება"};
+    readonly ToolStripDropDownButton order=new("სორტირება",Art.Icon("arrow_down")){
+        Alignment=ToolStripItemAlignment.Right,Overflow=ToolStripItemOverflow.Never,AccessibleName="სორტირება"};
+    internal Func<Guid,bool>? IsDraft,IsChanged;
     readonly Button open=Office.Button("ბარათი (F11)","book_open",136);
     readonly SplitContainer split=new(){Dock=DockStyle.Fill,Width=1010,SplitterDistance=217,FixedPanel=FixedPanel.Panel1,
         Panel1MinSize=185,Panel2MinSize=640,SplitterWidth=5};
@@ -34,6 +40,12 @@ internal sealed class DirectoryBrowser : Panel
     internal DirectoryBrowser()
     {
         Size=new Size(1010,570);Dock=DockStyle.Fill;Padding=new Padding(6);BackColor=Office.PanelColor;Visible=false;
+        foreach(var titleText in DirectoryPresenter.Headings){
+            int column=order.DropDownItems.Count;
+            order.DropDownItems.Add(titleText,null,(_,_)=>{SortBy(column);FocusResults();});
+        }
+        togglePreview.CheckedChanged+=(_,_)=>UpdatePreview();
+        index.Items.AddRange(new ToolStripItem[]{togglePreview,order,allLetters,new ToolStripSeparator()});
         var filters=new Panel{Dock=DockStyle.Fill,BorderStyle=BorderStyle.FixedSingle};
         var (left,_)=Band.Caption("ფილტრები","folder");
         Groups.ImageList=glyphs;
@@ -41,6 +53,7 @@ internal sealed class DirectoryBrowser : Panel
         filters.Controls.AddRange([Groups,left]);
         split.Panel1.Controls.Add(filters);
         var right=new Panel{Dock=DockStyle.Fill,BorderStyle=BorderStyle.FixedSingle};
+        right.SizeChanged+=(_,_)=>preview.Height=LogicalToDeviceUnits(right.Height<LogicalToDeviceUnits(480)?150:164);
         split.Panel2.Controls.Add(right);
         var (caption,title)=Band.Caption("","application_view_list");
         heading=title;
@@ -110,7 +123,8 @@ internal sealed class DirectoryBrowser : Panel
         if(selected&&Groups.Focused)ControlPaint.DrawFocusRectangle(g,Rectangle.Inflate(r,-1,-1));
     }
     void FitColumns(){
-        int w=Math.Max(LogicalToDeviceUnits(631),Results.ClientSize.Width-5);
+        if(Results.Columns.Count<5)return;
+        int w=Math.Max(LogicalToDeviceUnits(600),Results.ClientSize.Width-LogicalToDeviceUnits(6));
         int[] parts=[27,13,15,20];
         for(int i=0;i<parts.Length;i++)Results.Columns[i].Width=w*parts[i]/100;
         Results.Columns[4].Width=w-parts.Sum(p=>w*p/100);
@@ -182,11 +196,9 @@ internal sealed class DirectoryBrowser : Panel
         }
         if(rebuildIndex){
             index.SuspendLayout();
-            while(index.Items.Count>0){
-                var old=index.Items[0];index.Items.RemoveAt(0);if(old!=allLetters)old.Dispose();
+            while(index.Items.Count>4){
+                var old=index.Items[4];index.Items.RemoveAt(4);old.Dispose();
             }
-            index.Items.Add(allLetters);
-            index.Items.Add(new ToolStripSeparator());
             foreach(string key in data.Initials){
                 var jump=new ToolStripButton(key){Tag=key,AccessibleName="სახელი იწყება  "+key,
                     Padding=new Padding(3,0,3,0),Font=Office.Bold};
@@ -195,7 +207,12 @@ internal sealed class DirectoryBrowser : Panel
             index.ResumeLayout();
         }
         foreach(var button in index.Items.OfType<ToolStripButton>())
-            button.Checked=(button.Tag as string??"")==letter;
+            if(button!=togglePreview)button.Checked=(button.Tag as string??"")==letter;
+        for(int i=0;i<order.DropDownItems.Count;i++){
+            var item=(ToolStripMenuItem)order.DropDownItems[i];
+            item.Checked=i==sort;
+            item.Text=DirectoryPresenter.Headings[i]+(i==sort?(reverse?"  ▼":"  ▲"):"");
+        }
         reset.Enabled=letter!=""||Search.TextLength>0||Field.SelectedIndex!=0||group!="all";
         heading.Text=Groups.SelectedNode?.Text+"   ("+data.Rows.Length+")";
         binding=true;Results.BeginUpdate();
@@ -207,7 +224,11 @@ internal sealed class DirectoryBrowser : Panel
                 var cells=row.Cells;
                 var item=new ListViewItem(cells){Tag=row,ToolTipText=string.Join("  ·  ",cells.Where(x=>x!="")),
                     ImageKey=row.Client.Archived?"book_open":row.Client.ParentId==null?"building":"user"};
-                if(row.Client.Archived){item.ForeColor=Office.Subtle;item.Text+="  (არქივი)";}
+                if(row.Client.Archived){
+                    item.ForeColor=Office.Subtle;
+                    item.Text="(არქივი)  "+item.Text;
+                    item.ToolTipText+="  ·  არქივი";
+                }
                 Office.Stripe(Results,item);
                 if(row.Client.Id==preferred)picked=item;
             }
@@ -217,14 +238,20 @@ internal sealed class DirectoryBrowser : Panel
                 picked.Selected=picked.Focused=true;
             }
         }finally{Results.EndUpdate();binding=false;}
+        FitColumns();
         if(Results.SelectedItems.Count>0)Results.SelectedItems[0].EnsureVisible();
         Preview();
     }
     void Preview(){
         open.Enabled=Selected!=null;
-        preview.ShowRow(Selected);
+        UpdatePreview();
         SelectionChanged?.Invoke();
     }
+    void UpdatePreview(){
+        var row=togglePreview.Checked?Selected:null;
+        preview.ShowRow(row,row!=null&&IsDraft?.Invoke(row.Client.Id)==true,row!=null&&IsChanged?.Invoke(row.Client.Id)==true);
+    }
+    internal void TogglePreview()=>togglePreview.PerformClick();
     void ActivateSelection(){if(Selected!=null)OpenRequested?.Invoke();}
     internal void FocusSearch(){Search.Focus();Search.SelectAll();}
     internal void FocusResults(){if(Selected==null)FocusSearch();else Results.Focus();}

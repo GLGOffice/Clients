@@ -10,6 +10,8 @@ internal sealed partial class DirectoryForm
     void InstallCommands(SplitContainer split)
     {
         detailSplit=split;
+        browser.IsDraft=drafts.Contains;
+        browser.IsChanged=pendingClients.Contains;
         browser.SelectionChanged+=Info;
         browser.OpenRequested+=()=>Run(()=>DisplayCard());
         browser.CopyRequested+=value=>Run(()=>{Clipboard.SetText(value);status.Text="კოპირებულია";});
@@ -79,7 +81,11 @@ internal sealed partial class DirectoryForm
         status.BorderSides=ToolStripStatusLabelBorderSides.Left;
         status.BorderStyle=Border3DStyle.SunkenOuter;
         foot.Items.AddRange(new ToolStripItem[]{state,status,count});
-        Controls.AddRange([split,browser,bar,menu,foot]);
+        // A late-created view can move in the native z-order. Keep both fill panels
+        // inside a single host so neither can cover the menu or toolbars.
+        var workspace=new Panel{Dock=DockStyle.Fill};
+        workspace.Controls.AddRange([split,browser]);
+        Controls.AddRange([workspace,bar,menu,foot]);
     }
 
     void ShowGuide(){

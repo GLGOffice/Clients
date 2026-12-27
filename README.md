@@ -29,17 +29,25 @@ RS.ge sends only the selected tax identifier to the Revenue Service on request. 
 
 [Browse the Windows screenshot gallery](Screens.md). The examples use fictional records.
 
+**F8** opens **ცნობარი**, the contact directory. Select a category, city or branch filter on the left. Press **Ctrl+F** to search and use the adjacent list to restrict the search to one field. Click a letter to narrow the results by initial, or a column title to sort. The preview shows the matching phone, email or address even if it is secondary. Click a preview value to copy it or use **Ctrl+C** in the table to copy a tab-separated row. Select a preview tag to filter by it.
+
+**F11**, **Enter** on a result or a double-click opens the selected client’s card. **F2** from the directory opens the full identity editor. **F8** returns to the same search and sort. In the search box, **Down** moves to the results and **Esc** clears all filters.
+
+![Sortable contact directory and reading pane](https://github.com/GLGOffice/Clients/releases/download/v1.0.0-beta.9/Clients-Directory.png)
+
+#### Editing the client card
+
 Click the client name, VAT ID, brand or taxpayer value to edit it in place. Double-click an editable field in a table. **Enter** accepts the edit, **Esc** cancels it and **Ctrl+S** saves pending changes to disk. Moving to another field also accepts a valid edit. Use the address dialog for coordinates and structured fields.
 
 - **F2** in the tree opens the full identity editor. In a list it edits the selected row’s main value or label. **Alt+F2** edits the client’s name.
 - **F1** opens keyboard help. **F6** switches panes. Use **Enter** on an overview row to open its tab or follow a branch. **Ctrl+C** copies the full selected value.
-- Select a colored tag to toggle category membership. **+N** gives access to categories that did not fit. In the full editor, select several checkboxes or edit a shared category and preview its new color.
+- On the card, select a colored tag to toggle category membership. **+N** gives access to categories that did not fit. In the full editor, select several checkboxes or edit a shared category and preview its new color.
 - In **დეტალები**, choose phone and city, email, address, dates, compact rows or labeled category icons. The contact pane shows primary values with copy buttons and shortcuts for the selected client’s branches, parent and links. Collapse it for more tree space.
 - Use **შეცვლა** to edit the full identity, parent, tax status or category membership. **დასრულება** returns to browsing with changes pending. New clients open in edit mode. An unsaved record with no dependents can be discarded individually.
 
 Use Ctrl+O to open a directory, Ctrl+Shift+N to add a branch and Ctrl+H to reveal a client in the hierarchy. In search, Enter opens the first match and Escape clears the filter. Right-click a client for shortcuts. In a contact list use Insert, Enter or Delete.
 
-![Client directory with sample addresses and contact counts](https://github.com/GLGOffice/Clients/releases/download/v1.0.0-beta.8/Clients.png)
+![Client directory with sample addresses and contact counts](https://github.com/GLGOffice/Clients/releases/download/v1.0.0-beta.9/Clients.png)
 
 ## Organization directory · V1
 

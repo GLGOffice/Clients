@@ -71,7 +71,12 @@ internal sealed partial class DirectoryForm
         });
         var initial=Size;
         Size=MinimumSize;Application.DoEvents();
-        var split=Controls.OfType<SplitContainer>().Single();
+        var split=detailSplit;
+        void CheckChrome(){
+            var bar=showList.Owner!;
+            Check(MainMenuStrip!.Visible&&bar.Visible&&browser.Parent!.Top>=bar.Bottom&&bar.Top>=MainMenuStrip.Bottom,
+                $"Toolbar must be visible above directory. View {browser.Parent!.Bounds}, toolbar {bar.Bounds}, menu {MainMenuStrip.Bounds}");
+        }
         Check(split.Panel2.Right<=split.ClientSize.Width&&split.Panel2.Width>=split.Panel2MinSize,"Small window clips editor");
         Size=initial;
         split.SplitterDistance=Math.Min(352,split.ClientSize.Width-split.SplitterWidth-split.Panel2MinSize);
@@ -130,6 +135,7 @@ internal sealed partial class DirectoryForm
         PageShot(0,-1,DetailMode.Contacts,"");
         DisplayDirectory();Application.DoEvents();
         Check(browser.Visible&&browser.Results.Items.Count==6&&browser.Selected?.Client==root,"Directory keeps current client");
+        CheckChrome();
         Capture(this,"-Directory");
         browser.SortBy(2);
         browser.Choose("tag/"+db.Categories.Records[0].Id);
@@ -155,10 +161,29 @@ internal sealed partial class DirectoryForm
         Check(CommandClient==west,"Archive scoped actions");
         DisplayCard();Check(current==west,"Open an archived branch");
         DisplayDirectory();browser.Bind(db,root.Id,true);
-        Size=MinimumSize;Application.DoEvents();
-        Check(browser.Results.Height>=110,"Directory usable at minimum size");
+        Size=MinimumSize;Application.DoEvents();CheckChrome();
+        Check(browser.Results.Height>=110,"Directory usable at minimum size "+browser.Results.Height);
+        int withPreview=browser.Results.Height;
+        browser.TogglePreview();Application.DoEvents();
+        Check(browser.Results.Height>withPreview&&browser.Selected?.Client==root,"Collapse and preserve selection");
+        browser.TogglePreview();Application.DoEvents();browser.FocusResults();
         Capture(this,"-DirectorySmall");
-        Size=initial;Application.DoEvents();DisplayCard();
+        Size=initial;Application.DoEvents();
+        var extraNames=new[]{"ალფა","ბაზარი","გამა","დელტა","ევროპა","ვიტრინა","ზღვა","თბილისი","ისარი","კოლხეთი","ლაზიკა","მარკეტი","ნიმუში","ოფისი","პროექტი","ჟურნალი","რიონი","სამგორი","ტესტი","უბანი","ფოთი","ქუთაისი","ღელე","ყუთი","შეკვეთა","ჩაი","ცენტრი","ძველი თბილისი","წყარო","ჭადარი","ხიდი","ჯგუფი","ჰორიზონტი"};
+        int originalCount=db.Clients.Records.Count;
+        foreach(var name in extraNames){
+            int n=db.Clients.Records.Count;
+            var sample=Demo(name,(n+1).ToString("D9"));
+            sample.Phones.Add(new Contact{Value=$"+12025550{100+n}",Label="ოფისი",IsPrimary=true});
+            sample.Emails.Add(new Contact{Value=$"test{n}@example.org",Label="ოფისი",IsPrimary=true});
+            sample.Locations.Add(new Address{Value="მაგალითი",City=cities[n%cities.Length],Label="ოფისი",IsPrimary=true});
+        }
+        browser.Bind(db,branch.Id,true);browser.FocusResults();Application.DoEvents();
+        Check(browser.Results.Items.Count==39&&browser.Selected?.Client==branch,"Long directory");
+        Capture(this,"-DirectoryIndex");
+        browser.Jump("ჰ");Check(browser.Results.Items.Count==1,"Last Georgian letter");
+        db.Clients.Records.RemoveRange(originalCount,extraNames.Length);
+        browser.Bind(db,root.Id,true);DisplayCard();
         split.SplitterDistance=Math.Min(352,split.ClientSize.Width-split.SplitterWidth-split.Panel2MinSize);
         tree.Focus();
         using(var icon=TagArt.Paint(Color.FromArgb(18,141,58))){

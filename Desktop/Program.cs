@@ -219,6 +219,7 @@ internal sealed partial class DirectoryForm : Form
         if(browser.Visible){
             if(key==Keys.F2||key==(Keys.Alt|Keys.F2)){Run(()=>DisplayCard(true));return true;}
             if(key==Keys.F6){browser.SwitchPane();return true;}
+            if(key==(Keys.Alt|Keys.P)){browser.TogglePreview();return true;}
         }
         if(editingField!=null){
             if(key==Keys.Escape){FinishField(false);return true;}

@@ -6,7 +6,7 @@ internal sealed class DirectoryPreview : Panel
     readonly Label name;
     readonly RecordState state=new();
     readonly Label context=new(){Dock=DockStyle.Right,Width=236,AutoEllipsis=true,UseMnemonic=false,BackColor=Color.Transparent,
-        ForeColor=SystemColors.ActiveCaptionText,Font=Office.Toolbar,TextAlign=ContentAlignment.MiddleRight};
+        ForeColor=Office.Contrast?SystemColors.ActiveCaptionText:Color.White,Font=Office.Toolbar,TextAlign=ContentAlignment.MiddleRight};
     readonly ToolStrip categories=new(){Dock=DockStyle.Bottom,GripStyle=ToolStripGripStyle.Hidden,Renderer=Office.Renderer,
         Font=Office.Toolbar,AccessibleName="კატეგორიები",Padding=new Padding(5,2,4,2)};
     readonly ToolTip tips=new();
@@ -17,22 +17,23 @@ internal sealed class DirectoryPreview : Panel
 
     internal DirectoryPreview()
     {
-        Dock=DockStyle.Bottom;Height=181;BackColor=Office.Paper;
+        Dock=DockStyle.Bottom;Height=164;BackColor=Office.Paper;
         AccessibleName="არჩეული კლიენტი";
         var (header,title)=Band.Caption("","building");
         name=title;
         header.Controls.AddRange([context,new Panel{Dock=DockStyle.Right,Width=8,BackColor=Color.Transparent},state]);
         title.BringToFront();
         var info=new TableLayoutPanel{Dock=DockStyle.Fill,RowCount=4,ColumnCount=3,Padding=new Padding(7,2,7,2)};
-        info.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,137));
-        info.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,64));
-        info.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,36));
+        info.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,128));
+        info.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,59));
+        info.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,41));
         string[] titles=["ს/კ","ტელეფონი","ელფოსტა","მისამართი"];
         string[] icons=["key","telephone","email","house"];
         for(int i=0;i<4;i++){
             info.RowStyles.Add(new RowStyle(SizeType.Percent,25));
-            var label=new Label{Dock=DockStyle.Fill,ImageAlign=ContentAlignment.MiddleLeft,Image=Art.Icon(icons[i]),
-                TextAlign=ContentAlignment.MiddleLeft,ForeColor=Office.Subtle,Font=Office.Toolbar,Text="       "+titles[i]};
+            var label=new Label{Dock=DockStyle.Fill,Padding=new Padding(25,0,0,0),
+                TextAlign=ContentAlignment.MiddleLeft,ForeColor=Office.Subtle,Font=Office.Toolbar,Text=titles[i]};
+            label.Controls.Add(new PictureBox{Image=Art.Icon(icons[i]),Location=new Point(1,3),Size=new Size(16,16),SizeMode=PictureBoxSizeMode.Zoom});
             var button=values[i]=new RaisedButton{Dock=DockStyle.Fill,Margin=Padding.Empty,Quiet=true,Image=Art.Icon("page_copy"),
                 TextImageRelation=TextImageRelation.ImageBeforeText,TextAlign=ContentAlignment.MiddleLeft,
                 BackColor=Office.Paper,Font=Office.Bold,AccessibleDescription=titles[i]+" • კოპირება"};
@@ -44,14 +45,16 @@ internal sealed class DirectoryPreview : Panel
         Controls.AddRange([info,categories,header]);
     }
 
-    internal void ShowRow(DirectoryRow? row)
+    internal void ShowRow(DirectoryRow? row,bool draft,bool changed)
     {
         Visible=row!=null;
         if(row==null)return;
         var client=row.Client;
         name.Text=row.Cells[0];
         context.Text=row.Match!=""?row.Match:row.Parent!=""?row.Parent:client.TradeName??"";
-        if(client.Archived)state.Display("არქივი",Luna.Slate);
+        if(draft)state.Display("ახალი",Luna.Blue);
+        else if(client.Archived)state.Display("არქივი",Luna.Slate);
+        else if(changed)state.Display("შეცვლილი",Luna.Amber);
         else state.Display("აქტიური",Luna.Green);
 
         void Set(int index,string? raw,string? text,string detail){

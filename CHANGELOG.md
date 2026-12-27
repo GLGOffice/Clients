@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.0-beta.9
+
+- Press F8 for the sortable directory and F11 to open a client card. Return to the same search and sorting with F8.
+- Narrow the list by category, city, client type, archive status or initial. The alphabet includes Georgian and Latin initials from the current results.
+- Search a single field or all fields. The reading pane shows the matching secondary phone, email or address. Copy individual values or a full row.
+- Test directory navigation, empty results, secondary contact matches and the minimum window size on Windows. [View the screenshot gallery](https://github.com/GLGOffice/Clients/blob/v1.0.0-beta.9/Screens.md).
+- Keep the V1 XML contracts and invoice-owned prices unchanged.
+
 ## 1.0.0-beta.8
 
 - Add a classic blue WinForms command bar, raised controls, gold selection, grouped column headers and larger FatCow icons.
