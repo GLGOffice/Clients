@@ -33,15 +33,15 @@ internal sealed partial class DirectoryForm
         }));
         openSummary=Tool(tools,"გახსნა","folder",OpenSummary);
         copySummary=Tool(tools,"კოპირება","page_white_add",()=>{
-            if(summary.SelectedItems.Count>0)Clipboard.SetText(summary.SelectedItems[0].SubItems[2].Text);
+            if(summary.SelectedItems.Count>0&&summary.SelectedItems[0].SubItems[2].Text is {Length:>0} value)Clipboard.SetText(value);
         });
         foreach(var name in new[]{"ტიპი","ნიშნული","მნიშვნელობა","პირი / ქალაქი"})summary.Columns.Add(name);
         summary.Resize+=(_,_)=>{
             int w=Math.Max(490,summary.ClientSize.Width-18);
-            summary.Columns[0].Width=w*22/100;
-            summary.Columns[1].Width=w*22/100;
-            summary.Columns[2].Width=w*36/100;
-            summary.Columns[3].Width=w*20/100;
+            summary.Columns[0].Width=w*19/100;
+            summary.Columns[1].Width=w*21/100;
+            summary.Columns[2].Width=w*42/100;
+            summary.Columns[3].Width=w*18/100;
         };
         summary.SelectedIndexChanged+=(_,_)=>openSummary.Enabled=copySummary.Enabled=summary.SelectedItems.Count>0;
         summary.ItemActivate+=(_,_)=>Run(OpenSummary);

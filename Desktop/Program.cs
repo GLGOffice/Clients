@@ -187,6 +187,14 @@ internal sealed partial class DirectoryForm : Form
         db.Save(folder);drafts.Clear();changes=false;SelectEntity(db.Clients.Records.Find(c=>c.Id==id));Rebuild();
     }
     protected override bool ProcessCmdKey(ref Message msg,Keys key){
+        if(key==Keys.F6){
+            if(tree.ContainsFocus||search.ContainsFocus||mode.ContainsFocus||level.ContainsFocus){
+                if(editor.Visible)legal.Focus();
+                else if(overview.Visible)members.Focus();
+                else start.Focus();
+            }else tree.Focus();
+            return true;
+        }
         if(key==(Keys.Control|Keys.S)){Run(Save);return true;}
         if(key==(Keys.Control|Keys.F)){search.Focus();search.SelectAll();return true;}
         if(key==(Keys.Control|Keys.N)){Run(()=>Add(null));return true;}

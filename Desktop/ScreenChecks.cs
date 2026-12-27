@@ -131,6 +131,14 @@ internal sealed partial class DirectoryForm
             tabs.SelectedTab=recordTabs[i];
             DialogShot(names[i],()=>Change(i,0));
         }
+        tabs.SelectedTab=recordTabs[1];
+        DialogShot("-InvalidEmail",()=>Change(1,0),form=>{
+            var fields=form.Controls.OfType<TableLayoutPanel>().Single().Controls.OfType<TextBox>();
+            fields.Single(f=>f.AccessibleName=="ელფოსტა").Text="office@";
+            form.AcceptButton!.PerformClick();
+            Check(form.DialogResult==DialogResult.None&&form.Controls.OfType<Label>().Any(l=>l.Text.Contains("ელფოსტა")),"Email validation");
+        });
+        Check(root.Emails[0].Value=="office@example.org","Preserve original email");
         DialogShot("-Category",()=>EditCategory(db.Categories.Records[0]));
         using(var rsPreview=PreviewName(root.TaxId!,root.Name,"შპს დემო • Demo Supply"))
             DialogShot("-Lookup",()=>rsPreview.ShowDialog(this));
@@ -155,5 +163,19 @@ internal sealed partial class DirectoryForm
             form.DialogResult=DialogResult.Yes;
         });
         Check(current==branch&&!dirty&&db.Clients.Records.Count==6,"Discard draft");
+        Reveal(root);tabs.SelectedTab=recordTabs[0];
+        lists[0].Items[1].Selected=true;
+        actions.Items[3].PerformClick();
+        Check(root.Phones[1].IsPrimary&&!root.Phones[0].IsPrimary&&tree.SelectedNode is ClientNode n&&
+            n.Phone==PhoneText(root.Phones[1].Value),"Primary contact change");
+        var temp=Directory.CreateTempSubdirectory("GLGOffice-Clients-");
+        try{
+            folder=temp.FullName;
+            Save();
+            LoadFolder(temp.FullName);
+            Check(!dirty&&current?.Id==root.Id&&current.Phones[1].IsPrimary&&current.CategoryIds.Count==2,"Save and reopen");
+            Size=MinimumSize;Application.DoEvents();
+            Check(split.Panel2.Right<=split.ClientSize.Width&&tabs.GetTabRect(tabs.TabCount-1).Right<=tabs.Width,"Minimum editor width");
+        }finally{temp.Delete(true);}
     }
 }

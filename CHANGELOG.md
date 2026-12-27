@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.0-beta.6
+
+- Show VAT IDs and switchable details in the native client tree. Compare group members, search formatted numbers and open parents or linked clients.
+- Add an overview with all contacts, fields, links and direct branches. Improve keyboard actions, inline validation, address layout and map selection.
+- Protect pending edits with save, discard and cancel options. Support cancelling unreferenced drafts and prevent stale actions after filtering or changing clients.
+- Include Windows screenshots of all views and app dialogs in the release. The V1 XML contract is unchanged.
+
 ## 1.0.0-beta.5
 
 - Restore classic Windows menus, system toolbars, framed record fields, category swatches and full-width contact tabs with counts.

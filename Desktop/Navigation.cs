@@ -43,6 +43,7 @@ internal sealed partial class DirectoryForm
             string digits=term.All(x=>char.IsAsciiDigit(x)||"+-() ".Contains(x))?new string(term.Where(char.IsAsciiDigit).ToArray()):"";
             var all=db.Clients.Records.OrderBy(x=>x.Name).ToList();
             var byId=all.ToDictionary(c=>c.Id);
+            var formatted=new Dictionary<string,string>();
             var visible=all.Where(c=>Matches(c,term,digits)).ToList();
             var matching=visible.Select(c=>c.Id).ToHashSet();
             // An edit can invalidate the current search. Keep the edited client on screen.
@@ -67,7 +68,8 @@ internal sealed partial class DirectoryForm
             ClientNode Node(Client c,TreeNode? parentNode=null,bool related=false){
                 var address=c.Locations.Find(x=>x.IsPrimary);
                 var phone=c.Phones.Find(x=>x.IsPrimary)?.Value;
-                var node=new ClientNode(c,phone==null?"":PhoneText(phone),address?.City??c.City??"",
+                if(phone!=null&&!formatted.ContainsKey(phone))formatted.Add(phone,PhoneText(phone));
+                var node=new ClientNode(c,phone==null?"":formatted[phone],address?.City??c.City??"",
                     c.Emails.Find(x=>x.IsPrimary)?.Value??"",address?.Value??"");
                 if(!related&&matching.Contains(c.Id)){
                     firstMatch??=node;
@@ -126,6 +128,16 @@ internal sealed partial class DirectoryForm
             else if(expanded.TryGetValue(keyMode,out var open)){
                 foreach(var n in Branches(tree.Nodes))if(open.Contains(n.Name))n.Expand();
             }else foreach(TreeNode n in tree.Nodes)n.Expand();
+            // Enter should follow display order, including groups sorted after population.
+            if(visible.Count>0) {
+                TreeNode? cursor=tree.Nodes[0];
+                while(cursor!=null){
+                    if(cursor is ClientNode client&&matching.Contains(client.Record.Id)){firstMatch=client;break;}
+                    if(cursor.FirstNode!=null){cursor=cursor.FirstNode;continue;}
+                    while(cursor!=null&&cursor.NextNode==null)cursor=cursor.Parent;
+                    cursor=cursor?.NextNode;
+                }
+            }
             focus??=firstMatch;
             tree.SelectedNode=focus;
             focus?.EnsureVisible();
@@ -142,6 +154,7 @@ internal sealed partial class DirectoryForm
             legal.Text=c?.Name;trade.Text=c?.TradeName;vat.Text=c?.TaxId;
             archived.Checked=c?.Archived==true;tax.SelectedIndex=c?.IsTaxPayer switch{true=>1,false=>2,_=>0};
             goParent.Enabled=c?.ParentId!=null;
+            parent.BeginUpdate();categories.BeginUpdate();
             parent.Items.Clear();parent.Items.Add("—");categories.Items.Clear();categories.SmallImageList!.Images.Clear();
             if(c!=null){
                 var children=db.Clients.Records.Where(x=>x.ParentId.HasValue).ToLookup(x=>x.ParentId!.Value);
@@ -152,7 +165,7 @@ internal sealed partial class DirectoryForm
                 foreach(var cat in db.Categories.Records.OrderBy(x=>x.Label))AddCategory(cat,c.CategoryIds.Contains(cat.Id));
             }
             FillLists();
-        }finally{loading=false;Info();}
+        }finally{parent.EndUpdate();categories.EndUpdate();loading=false;Info();}
     }
     void EditCategory(Category? category)
     {
