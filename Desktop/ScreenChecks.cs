@@ -54,7 +54,7 @@ internal sealed partial class DirectoryForm
         var split=Controls.OfType<SplitContainer>().Single();
         Check(split.Panel2.Right<=split.ClientSize.Width&&split.Panel2.Width>=split.Panel2MinSize,"Small window clips editor");
         Size=initial;
-        split.SplitterDistance=Math.Min(376,split.ClientSize.Width-split.SplitterWidth-split.Panel2MinSize);
+        split.SplitterDistance=Math.Min(352,split.ClientSize.Width-split.SplitterWidth-split.Panel2MinSize);
         foreach(var (label,color) in new[]{("საბითუმო","30,95,159"),("პარტნიორი","22,126,90"),("საცალო","190,92,20"),("ექსპორტი","125,77,168")})
             db.Categories.Records.Add(new(){Id=Guid.NewGuid(),Label=label,Color=color,UpdatedUtc=now});
         var root=Demo("Demo Supply","000000001");root.TradeName="Demo";
@@ -108,6 +108,9 @@ internal sealed partial class DirectoryForm
         search.Text="+995 555 12 34";Check(matches==1&&current==root,"Formatted phone");
         search.Clear();Reveal(root);Check(tree.SelectedNode?.Tag==root,"Locate");
         PageShot(0,-1,DetailMode.Contacts,"");
+        EditIdentity(true);Check(legal.Visible&&categories.Visible,"Edit identity");
+        Capture(this,"-Edit");
+        EditIdentity(false);Check(identity.Visible&&!legal.Visible,"Browse identity");
         Check(summary.Items.Count==12,"Contact and child overview");
         summary.Items[0].Selected=true;OpenSummary();
         Check(tabs.SelectedTab==recordTabs[0]&&lists[0].SelectedIndices.Count==1,"Overview row navigation");

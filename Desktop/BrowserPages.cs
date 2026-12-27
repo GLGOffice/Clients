@@ -15,8 +15,10 @@ internal sealed partial class DirectoryForm
 
     void BuildPages(Control panel)
     {
-        panel.Padding=new Padding(0,3,5,5);
+        panel.Padding=new Padding(0,6,6,5);
         editor.Padding=Padding.Empty;
+        editor.BorderStyle=BorderStyle.FixedSingle;
+        Office.Dress(members);
         var actions=Bar();
         actions.GripStyle=ToolStripGripStyle.Hidden;
         openMember=Tool(actions,"გახსნა","folder",OpenMember);

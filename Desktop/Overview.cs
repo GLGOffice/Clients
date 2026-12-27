@@ -13,6 +13,7 @@ internal sealed partial class DirectoryForm
 
     void BuildSummary()
     {
+        Office.Dress(summary);
         var page=new TabPage("საერთო"){Padding=new Padding(4)};
         tabs.TabPages.Insert(0,page);
         page.ImageKey="book_open";
@@ -38,9 +39,9 @@ internal sealed partial class DirectoryForm
         foreach(var name in new[]{"ტიპი","ნიშნული","მნიშვნელობა","პირი / ქალაქი"})summary.Columns.Add(name);
         summary.Resize+=(_,_)=>{
             int w=Math.Max(490,summary.ClientSize.Width-18);
-            summary.Columns[0].Width=w*19/100;
-            summary.Columns[1].Width=w*21/100;
-            summary.Columns[2].Width=w*42/100;
+            summary.Columns[0].Width=w*21/100;
+            summary.Columns[1].Width=w*20/100;
+            summary.Columns[2].Width=w*41/100;
             summary.Columns[3].Width=w*18/100;
         };
         summary.SelectedIndexChanged+=(_,_)=>openSummary.Enabled=copySummary.Enabled=summary.SelectedItems.Count>0;
@@ -73,10 +74,19 @@ internal sealed partial class DirectoryForm
             summary.Items.Clear();
             openSummary.Enabled=copySummary.Enabled=false;
             if(current==null)return;
+            string? previousType=null;
             void AddRow(string[] cells,string icon,object target){
-                summary.Items.Add(new ListViewItem(cells){
-                    Tag=target,ImageKey=icon,ToolTipText=string.Join("   •   ",cells.Where(t=>t.Length>0))
-                });
+                string tip=string.Join("   •   ",cells.Where(t=>t.Length>0));
+                bool first=cells[0]!=previousType;
+                previousType=cells[0];
+                if(!first)cells[0]="";
+                var row=new ListViewItem(cells){
+                    Tag=target,ImageKey=first?icon:"",ToolTipText=tip,UseItemStyleForSubItems=false,
+                    Font=Office.Bold,ForeColor=Office.Ink,BackColor=Office.Wash
+                };
+                row.SubItems[2].ForeColor=Office.Ink;
+                row.SubItems[3].ForeColor=Office.Subtle;
+                summary.Items.Add(row);
             }
             for(int i=0;i<lists.Count;i++){
                 var tab=recordTabs[i];

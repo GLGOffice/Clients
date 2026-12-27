@@ -21,6 +21,7 @@ internal sealed partial class DirectoryForm
         var page=new TabPage(name){Tag=name,Padding=new Padding(4)};
         var list=new ListView{Dock=DockStyle.Fill,SmallImageList=Art.Icons,FullRowSelect=true,MultiSelect=false,View=View.Details,
             ShowItemToolTips=true,HideSelection=false,AccessibleName=name,HeaderStyle=ColumnHeaderStyle.Nonclickable};
+        Office.Dress(list);
         foreach(var h in headers)list.Columns.Add(h,150);
         list.Resize+=(_,_)=>{
             int w=Math.Max(360,list.ClientSize.Width-24);
@@ -42,14 +43,14 @@ internal sealed partial class DirectoryForm
             ChangedRows();
         });
         ToolStripButton? primary=null;
-        if(index<3)primary=Tool(tools,"ძირითადი","tag",()=>{
+        if(index<3)primary=Tool(tools,"ძირითადი","star",()=>{
             if(Selected()<0||current==null)return;
             var rows=RowsFor(current,index);
             foreach(Contact x in rows)x.IsPrimary=x==rows[Selected()];
             ChangedRows();
         });
         tools.Items.Add(new ToolStripSeparator());
-        var copy=Tool(tools,"კოპირება","page_white_add",()=>{
+        var copy=Tool(tools,"კოპირება","page_copy",()=>{
             if(Selected()>=0)Clipboard.SetText(list.Items[Selected()].SubItems[1].Text);
         });
         if(index==4)Tool(tools,"გადასვლა","link",()=>{
@@ -90,8 +91,8 @@ internal sealed partial class DirectoryForm
                     Relationship l=>[l.Label,db.Clients.Records.First(x=>x.Id==l.TargetId).ToString()],
                     _=>[]};
                 var row=new ListViewItem(cells){ImageKey=recordTabs[i].ImageKey,Tag=item,ToolTipText=string.Join("   •   ",cells.Where(x=>x.Length>0))};
-                if(item is Contact{IsPrimary:true}){row.BackColor=SystemColors.Info;row.ForeColor=SystemColors.InfoText;}
-                list.Items.Add(row);
+                if(item is Contact{IsPrimary:true}){row.Font=Office.Bold;row.ForeColor=Office.Ink;}
+                Office.Stripe(list,row);
             }
         }
         FillSummary();

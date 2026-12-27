@@ -146,6 +146,7 @@ internal sealed partial class DirectoryForm
     }
     void SelectEntity(Client? c)
     {
+        bool sameRecord=current!=null&&c!=null&&current.Id==c.Id;
         request?.Cancel();loading=true;current=c;
         try{
             editor.Visible=c!=null;overview.Visible=empty.Visible=false;
@@ -165,6 +166,7 @@ internal sealed partial class DirectoryForm
                 foreach(var cat in db.Categories.Records.OrderBy(x=>x.Label))AddCategory(cat,c.CategoryIds.Contains(cat.Id));
             }
             FillLists();
+            EditIdentity(c!=null&&(drafts.Contains(c.Id)||sameRecord&&identityEditor.Visible),false);
         }finally{parent.EndUpdate();categories.EndUpdate();loading=false;Info();}
     }
     void EditCategory(Category? category)

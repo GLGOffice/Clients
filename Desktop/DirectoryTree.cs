@@ -17,7 +17,7 @@ internal sealed class ClientNode : TreeNode
         Address = address;
         Added = client.CreatedUtc.ToLocalTime().ToString("dd.MM.yyyy");
         Modified = client.UpdatedUtc.ToLocalTime().ToString("dd.MM.yyyy");
-        ImageKey = SelectedImageKey = client.Archived ? "book_open" : client.ParentId == null ? "group" : "user";
+        ImageKey = SelectedImageKey = client.Archived ? "book_open" : client.ParentId == null ? "building" : "user";
         ToolTipText = string.Join(Environment.NewLine, new[] {
             client.ToString(), client.TradeName, phone, email, address, client.Archived ? "არქივი" : null
         }.Where(x => !string.IsNullOrWhiteSpace(x)));
@@ -48,7 +48,7 @@ internal sealed class DirectoryTree : TreeView
         get => detail;
         set {
             detail = value;
-            ItemHeight = (value == DetailMode.Compact ? 1 : 2) * (Font.Height + LogicalToDeviceUnits(3)) + LogicalToDeviceUnits(4);
+            ItemHeight = (value == DetailMode.Compact ? 1 : 2) * (Font.Height + LogicalToDeviceUnits(2)) + LogicalToDeviceUnits(6);
             SelectedNode?.EnsureVisible();
             Invalidate();
         }
@@ -59,7 +59,7 @@ internal sealed class DirectoryTree : TreeView
         Dock = DockStyle.Fill;
         ImageList = Art.Icons;
         AccessibleName = "კლიენტები";
-        BorderStyle = BorderStyle.Fixed3D;
+        BorderStyle = BorderStyle.None;
         HideSelection = false;
         ShowNodeToolTips = true;
         DrawMode = TreeViewDrawMode.OwnerDrawText;
@@ -114,14 +114,25 @@ internal sealed class DirectoryTree : TreeView
         if (area.Width <= 0 || area.Height <= 0) return;
         int Px(int n) => LogicalToDeviceUnits(n);
         bool selected = node == SelectedNode;
-        bool highlight = selected && (Focused || SystemInformation.HighContrast);
+        bool highlight = selected && Office.Contrast;
         bool group = node is SectionNode;
-        var bg = highlight ? SystemBrushes.Highlight : selected ? SystemBrushes.ControlLight :
-            group ? SystemBrushes.Control : SystemBrushes.Window;
-        var ink = highlight ? SystemColors.HighlightText : selected || group ? SystemColors.ControlText : ForeColor;
-        var secondary = highlight || selected || SystemInformation.HighContrast ? ink :
-            Color.FromArgb((ink.R*3+BackColor.R)/4,(ink.G*3+BackColor.G)/4,(ink.B*3+BackColor.B)/4);
-        g.FillRectangle(bg, area);
+        var ink = highlight ? SystemColors.HighlightText : Office.Ink;
+        var secondary = highlight ? ink : Office.Subtle;
+        var bg = highlight ? SystemColors.Highlight : selected ? Color.FromArgb(215,233,252) : group ? Office.PanelColor : Office.Paper;
+        if(selected&&!highlight){
+            using var selectedBrush=new System.Drawing.Drawing2D.LinearGradientBrush(area,
+                Color.FromArgb(243,249,255),Focused?Color.FromArgb(189,217,248):Color.FromArgb(216,231,247),90f);
+            g.FillRectangle(selectedBrush,area);
+            using var edge=new Pen(Focused?Color.FromArgb(70,128,190):Office.Edge);
+            g.DrawRectangle(edge,area.Left,area.Top,area.Width-1,area.Height-1);
+        }else{
+            using var surface=new SolidBrush(bg);
+            g.FillRectangle(surface, area);
+            if (!Office.Contrast && detail!=DetailMode.Compact){
+                using var rule=new Pen(group?Office.Edge:Color.FromArgb(227,234,242));
+                g.DrawLine(rule,area.Left,area.Bottom-1,area.Right,area.Bottom-1);
+            }
+        }
         strong ??= new Font(Font, FontStyle.Bold);
         int left = area.Left + Px(4), right = area.Right - Px(5);
         int half = detail == DetailMode.Compact ? area.Height : area.Height / 2;
@@ -148,35 +159,22 @@ internal sealed class DirectoryTree : TreeView
             bool showId = right-left >= Px(195) && row.Record.TaxId != null;
             int nameEnd = showId ? right-Px(88) : right;
             Write(row.Text,left,area.Top,nameEnd,half,ink,node.Nodes.Count>0);
-            if (showId) Write(row.Record.TaxId,nameEnd+Px(2),area.Top,right,half,ink,false,true);
-            void Part(string icon, string value, int x, int end)
-            {
-                if (value.Length==0 || end-x<Px(36)) return;
-                int y = area.Top+half;
-                Art.Icons.Draw(g,x,y+(half-16)/2,Art.Icons.Images.IndexOfKey(icon));
-                Write(value, x+18, y, end, half,secondary);
-            }
-            if (row.Record.Archived && detail != DetailMode.Compact) {
-                Write("არქივი",right-Px(60),area.Top+half,right,half,ink,false,true);
-                right -= Px(65);
-            }
-            switch (detail)
-            {
-                case DetailMode.Contacts:
-                    int divide = left + Px(142);
-                    if (row.Phone.Length>0) Part("telephone",row.Phone,left,row.City.Length==0?right:Math.Min(right,divide));
-                    if (row.City.Length>0) Part("house",row.City,row.Phone.Length==0?left:divide+Px(4),right);
-                    if (row.City.Length==0 && row.Phone.Length==0)
-                        Part(row.Email.Length>0?"email":"pencil",row.Email.Length>0?row.Email:row.Modified,left,right);
-                    break;
-                case DetailMode.Email: Part("email",row.Email.Length>0 ? row.Email : "—",left,right); break;
-                case DetailMode.Address: Part("map",row.Address.Length>0 ? row.Address : "—",left,right); break;
-                case DetailMode.Dates:
-                    Part("page_white_add",row.Added,left,Math.Min(right,left+Px(112)));
-                    Part("pencil",row.Modified,left+Px(116),right);
-                    break;
+            if (showId) Write(row.Record.TaxId,nameEnd+Px(2),area.Top,right,half,secondary,false,true);
+            if(detail!=DetailMode.Compact){
+                string description=detail switch{
+                    DetailMode.Contacts => string.Join("   ·   ",new[]{row.Phone,row.City}.Where(s=>s.Length>0)),
+                    DetailMode.Email => row.Email,
+                    DetailMode.Address => row.Address,
+                    _ => row.Added+"   →   "+row.Modified
+                };
+                if(description.Length==0&&detail==DetailMode.Contacts)description=row.Email;
+                if(row.Record.Archived){
+                    Write("არქივი",right-Px(55),area.Top+half,right,half,ink,false,true);
+                    right-=Px(61);
+                }
+                Write(description.Length==0?"—":description,left,area.Top+half-Px(1),right,half,secondary);
             }
         }
-        if (selected && Focused) ControlPaint.DrawFocusRectangle(g,area,ink,highlight ? SystemColors.Highlight : SystemColors.ControlLight);
+        if(highlight&&Focused)ControlPaint.DrawFocusRectangle(g,area,ink,bg);
     }
 }
