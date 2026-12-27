@@ -172,11 +172,11 @@ internal sealed partial class DirectoryForm
         var extraNames=new[]{"ალფა","ბაზარი","გამა","დელტა","ევროპა","ვიტრინა","ზღვა","თბილისი","ისარი","კოლხეთი","ლაზიკა","მარკეტი","ნიმუში","ოფისი","პროექტი","ჟურნალი","რიონი","სამგორი","ტესტი","უბანი","ფოთი","ქუთაისი","ღელე","ყუთი","შეკვეთა","ჩაი","ცენტრი","ძველი თბილისი","წყარო","ჭადარი","ხიდი","ჯგუფი","ჰორიზონტი"};
         int originalCount=db.Clients.Records.Count;
         foreach(var name in extraNames){
-            int n=db.Clients.Records.Count;
-            var sample=Demo(name,(n+1).ToString("D9"));
-            sample.Phones.Add(new Contact{Value=$"+12025550{100+n}",Label="ოფისი",IsPrimary=true});
-            sample.Emails.Add(new Contact{Value=$"test{n}@example.org",Label="ოფისი",IsPrimary=true});
-            sample.Locations.Add(new Address{Value="მაგალითი",City=cities[n%cities.Length],Label="ოფისი",IsPrimary=true});
+            int ordinal=db.Clients.Records.Count;
+            var sample=Demo(name,(ordinal+1).ToString("D9"));
+            sample.Phones.Add(new Contact{Value=$"+12025550{100+ordinal}",Label="ოფისი",IsPrimary=true});
+            sample.Emails.Add(new Contact{Value=$"test{ordinal}@example.org",Label="ოფისი",IsPrimary=true});
+            sample.Locations.Add(new Address{Value="მაგალითი",City=cities[ordinal%cities.Length],Label="ოფისი",IsPrimary=true});
         }
         browser.Bind(db,branch.Id,true);browser.FocusResults();Application.DoEvents();
         Check(browser.Results.Items.Count==39&&browser.Selected?.Client==branch,"Long directory");

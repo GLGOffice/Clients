@@ -27,9 +27,9 @@ RS.ge sends only the selected tax identifier to the Revenue Service on request. 
 
 ### Desktop preview
 
-[Browse the Windows screenshot gallery](Screens.md). The examples use fictional records.
+[Browse the Windows screenshot gallery](Screens.md) or [read the desktop design notes](Desktop/Design.md). The examples use fictional records.
 
-**F8** opens **ცნობარი**, the contact directory. Select a category, city or branch filter on the left. Press **Ctrl+F** to search and use the adjacent list to restrict the search to one field. Click a letter to narrow the results by initial, or a column title to sort. The preview shows the matching phone, email or address even if it is secondary. Click a preview value to copy it or use **Ctrl+C** in the table to copy a tab-separated row. Select a preview tag to filter by it.
+**F8** opens **ცნობარი**, the contact directory. Select a category, city or branch filter on the left. Press **Ctrl+F** to search and use the adjacent list to restrict the search to one field. Press **Alt+P** to show or hide the reading pane. Click a letter to narrow the results by initial, or a column title to sort. The preview shows the matching phone, email or address even if it is secondary. Click a preview value to copy it or use **Ctrl+C** in the table to copy a tab-separated row. Select a preview tag to filter by it.
 
 **F11**, **Enter** on a result or a double-click opens the selected client’s card. **F2** from the directory opens the full identity editor. **F8** returns to the same search and sort. In the search box, **Down** moves to the results and **Esc** clears all filters.
 
@@ -59,4 +59,4 @@ Telephone, Email and Location use label, value, isPrimary and optional person. T
 
 Open the address editor's map for suggestions. Typing in map search sends that query to Photon after a pause. Clicking a point sends coordinates to reverse geocode. The selected pin stays exact even if the nearest named feature is offset. Drag to pan or use arrow keys, plus/minus and Enter. Manually entered coordinates work offline. Public map and geocoder endpoints are for light interactive use. Configure GLGOFFICE_PHOTON and GLGOFFICE_TILES with trusted compatible base URLs for private deployments. Map data © OpenStreetMap contributors. See CREDITS.txt for attribution.
 
-![Categories and addresses](https://github.com/GLGOffice/Clients/releases/download/v1.0.0-beta.8/Clients-Categories.png)
+![Categories and addresses](https://github.com/GLGOffice/Clients/releases/download/v1.0.0-beta.9/Clients-Categories.png)
