@@ -260,10 +260,10 @@ internal sealed partial class DirectoryForm
         tree.Focus();Application.DoEvents();
         Check(root.TradeName=="Still pending"&&!inline.Visible,"Valid focus change commits");
         identity.Trader.PerformClick();inline.Input.Text="New brand";FinishField(true);
-        var label=InlineField.From(root,root.Phones[0],0)!;
+        var phoneLabel=InlineField.From(root,root.Phones[0],0)!;
         bool duplicateBlocked=false;
-        try{label.Apply(root.Phones[1].Label);}catch(InvalidDataException){duplicateBlocked=true;}
-        Check(duplicateBlocked&&root.Phones[0].Label==label.Original,"Duplicate contact labels");
+        try{phoneLabel.Apply(root.Phones[1].Label);}catch(InvalidDataException){duplicateBlocked=true;}
+        Check(duplicateBlocked&&root.Phones[0].Label==phoneLabel.Original,"Duplicate contact labels");
         Check(InlineField.From(root,root.Locations[0],1)==null,"Structured address remains in dialog");
         for(int change=0;change<2;change++){
             ChooseTags(identity.Trader);
