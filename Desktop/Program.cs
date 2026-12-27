@@ -132,11 +132,15 @@ internal sealed partial class DirectoryForm : Form
     static string? Optional(string? value)=>string.IsNullOrWhiteSpace(value)?null:value.Trim();
     void Info(){
         status.Text=folder??"საქაღალდის გახსნა  (Ctrl+O)";
-        count.Text=$"{matches} / {db.Clients.Records.Count} კლიენტი";
+        int visibleCount=browser.Visible?browser.Results.Items.Count:matches;
+        count.Text=$"{visibleCount} / {db.Clients.Records.Count} კლიენტი";
         state.Text=dirty?"შესანახია":folder==null?"მზადაა":"შენახულია";
         saveButton.Enabled=dirty;
-        childButton.Enabled=current!=null;
-        discardDraft.Visible=current!=null&&drafts.Contains(current.Id);
+        childButton.Enabled=CommandClient!=null;
+        showList.Checked=browser.Visible;
+        showCard.Checked=!browser.Visible;
+        showCard.Enabled=!browser.Visible||browser.Selected!=null;
+        discardDraft.Visible=!browser.Visible&&current!=null&&drafts.Contains(current.Id);
         Caption();
         if(current!=null)dates.Text=$"  დამატება   {current.CreatedUtc.ToLocalTime():dd.MM.yyyy HH:mm}          ცვლილება   {current.UpdatedUtc.ToLocalTime():dd.MM.yyyy HH:mm}";
         else dates.Text="";
@@ -172,29 +176,34 @@ internal sealed partial class DirectoryForm : Form
         var loaded=DirectoryStore.Read(path);
         var migrated=loaded.Clients.Records.Where(Upgrade).ToList();
         foreach(var row in migrated)row.UpdatedUtc=DateTime.UtcNow;
-        var selected=folder==path?current?.Id:null;
+        bool changing=folder!=path;
+        var selected=changing?null:CommandClient?.Id;
         db=loaded;folder=path;drafts.Clear();pendingClients.Clear();changes=migrated.Count>0;current=null;
         if(selected==null){expanded.Clear();previous=null;search.Clear();}
         SelectEntity(db.Clients.Records.Find(x=>x.Id==selected)??db.Clients.Records.OrderBy(x=>x.Name).FirstOrDefault());Rebuild();
+        if(browser.Visible)browser.Bind(db,selected,changing);
         if(dirty)status.Text="კონტაქტები გარდაიქმნა • შეამოწმეთ და შეინახეთ • "+path;
     }
     void Add(Guid? owner){
         if(folder==null)Open();if(folder==null)return;
+        HideDirectory();
         var now=DateTime.UtcNow;
         var c=new Client{Id=Guid.NewGuid(),CreatedUtc=now,UpdatedUtc=now,ParentId=owner};
         drafts.Add(c.Id);db.Clients.Records.Add(c);search.Clear();mode.SelectedIndex=0;SelectEntity(c);Touch();Rebuild();tabs.SelectedIndex=0;legal.Focus();legal.SelectAll();
     }
     void Save(){
         if(folder==null||!dirty)return;
-        var id=current?.Id;
+        var id=CommandClient?.Id;
         var incomplete=db.Clients.Records.Find(c=>string.IsNullOrWhiteSpace(c.Name)||string.IsNullOrWhiteSpace(c.TaxId));
         if(incomplete!=null){
+            HideDirectory();
             search.Clear();SelectEntity(incomplete);Rebuild();
             EditIdentity(true);(string.IsNullOrWhiteSpace(incomplete.Name)?legal:vat).Focus();
             throw new InvalidDataException("შეავსეთ დასახელება და ს/კ • "+incomplete.Name);
         }
         var duplicate=db.Clients.Records.GroupBy(c=>c.TaxId?.Trim(),StringComparer.OrdinalIgnoreCase).FirstOrDefault(g=>g.Count()>1);
         if(duplicate!=null){
+            HideDirectory();
             var row=duplicate.FirstOrDefault(c=>c.Id==id)??duplicate.Last();
             search.Clear();SelectEntity(row);Rebuild();EditIdentity(true);vat.Focus();vat.SelectAll();
             throw new InvalidDataException("ს/კ მეორდება • "+string.Join(", ",duplicate.Select(c=>c.Name)));
@@ -202,8 +211,15 @@ internal sealed partial class DirectoryForm : Form
         var source=Path.Combine(folder,"Clients.xml");
         if(File.Exists(source)){var backup=Path.Combine(folder,".clients-backup");Directory.CreateDirectory(backup);File.Copy(source,Path.Combine(backup,"Clients.xml"),true);var cat=Path.Combine(folder,DirectoryStore.CategoryFile);if(File.Exists(cat))File.Copy(cat,Path.Combine(backup,DirectoryStore.CategoryFile),true);}
         db.Save(folder);drafts.Clear();pendingClients.Clear();changes=false;EditIdentity(false,false);SelectEntity(db.Clients.Records.Find(c=>c.Id==id));Rebuild();
+        if(browser.Visible)browser.Bind(db,id,false);
     }
     protected override bool ProcessCmdKey(ref Message msg,Keys key){
+        if(key==Keys.F8){Run(DisplayDirectory);return true;}
+        if(key==Keys.F11){Run(()=>DisplayCard());return true;}
+        if(browser.Visible){
+            if(key==Keys.F2||key==(Keys.Alt|Keys.F2)){Run(()=>DisplayCard(true));return true;}
+            if(key==Keys.F6){browser.SwitchPane();return true;}
+        }
         if(editingField!=null){
             if(key==Keys.Escape){FinishField(false);return true;}
             if(key is Keys.Enter or Keys.F2){FinishField(true);return true;}
@@ -235,7 +251,7 @@ internal sealed partial class DirectoryForm : Form
             return true;
         }
         if(key==(Keys.Control|Keys.S)){Run(Save);return true;}
-        if(key==(Keys.Control|Keys.F)){search.Focus();search.SelectAll();return true;}
+        if(key==(Keys.Control|Keys.F)){FocusFind();return true;}
         if(key==(Keys.Control|Keys.N)){Run(()=>Add(null));return true;}
         return base.ProcessCmdKey(ref msg,key);
     }

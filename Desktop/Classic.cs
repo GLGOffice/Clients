@@ -9,6 +9,10 @@ internal sealed partial class DirectoryForm
 
     void InstallCommands(SplitContainer split)
     {
+        detailSplit=split;
+        browser.SelectionChanged+=Info;
+        browser.OpenRequested+=()=>Run(()=>DisplayCard());
+        browser.CopyRequested+=value=>Run(()=>{Clipboard.SetText(value);status.Text="კოპირებულია";});
         var menu=new MenuStrip{Renderer=Office.Renderer,Font=Office.Toolbar};
         MainMenuStrip=menu;
         var file=new ToolStripMenuItem("ფაილი");
@@ -22,7 +26,7 @@ internal sealed partial class DirectoryForm
             (_,_)=>Run(ShowGuide)){ShortcutKeys=Keys.F1});
         menu.Items.Add(help);
         void Reload(){if(folder!=null&&ConfirmPendingChanges())LoadFolder(folder);}
-        void Child(){if(current!=null)Add(current.Id);}
+        void Child(){if(CommandClient is {} target)Add(target.Id);}
         Command(file,"გახსნა…","folder",Keys.Control|Keys.O,Open);
         Command(file,"შენახვა","disk",Keys.Control|Keys.S,Save);
         file.DropDownItems.Add(new ToolStripSeparator());
@@ -30,7 +34,10 @@ internal sealed partial class DirectoryForm
         Command(client,"ახალი კლიენტი","user_add",Keys.Control|Keys.N,()=>Add(null));
         Command(client,"ახალი ქვეკლიენტი","add",Keys.Control|Keys.Shift|Keys.N,Child);
         Command(client,"ახალი კატეგორია…","tag",Keys.None,()=>EditCategory(null));
-        Command(view,"ძებნა","magnifier",Keys.Control|Keys.F,()=>{search.Focus();search.SelectAll();});
+        Command(view,"ცნობარი","application_view_list",Keys.F8,DisplayDirectory);
+        Command(view,"ბარათი","book_open",Keys.F11,()=>DisplayCard());
+        view.DropDownItems.Add(new ToolStripSeparator());
+        Command(view,"ძებნა","magnifier",Keys.Control|Keys.F,FocusFind);
         Command(view,"იერარქიაში ჩვენება","group",Keys.Control|Keys.H,Locate);
         Command(view,"განახლება","arrow_refresh",Keys.F5,Reload);
         var bar=Bar();
@@ -40,7 +47,7 @@ internal sealed partial class DirectoryForm
         ToolStripButton Large(string title,string icon,string shortcut,Action action){
             var b=new ToolStripButton(title,Art.Large(icon),(_,_)=>Run(action)){
                 TextImageRelation=TextImageRelation.ImageAboveText,TextAlign=ContentAlignment.BottomCenter,
-                ImageAlign=ContentAlignment.MiddleCenter,AccessibleName=title,Padding=new Padding(7,2,7,1),
+                ImageAlign=ContentAlignment.MiddleCenter,AccessibleName=title,Padding=new Padding(5,2,5,1),
                 Margin=new Padding(1,1,1,1),ToolTipText=title+(shortcut==""?"":"  ("+shortcut+")")
             };
             bar.Items.Add(b);return b;
@@ -52,13 +59,16 @@ internal sealed partial class DirectoryForm
         childButton=Large("ქვეკლიენტი","group_add","Ctrl+Shift+N",Child);
         Large("კატეგორია","tag_red","",()=>EditCategory(null));
         bar.Items.Add(new ToolStripSeparator());
-        Large("ძებნა","magnifier","Ctrl+F",()=>{search.Focus();search.SelectAll();});
+        Large("ძებნა","magnifier","Ctrl+F",FocusFind);
         Large("იერარქია","group","Ctrl+H",Locate);
         Large("განახლება","arrow_refresh","F5",Reload);
+        bar.Items.Add(new ToolStripSeparator());
+        showList=Large("ცნობარი","application_view_detail","F8",DisplayDirectory);
+        showCard=Large("ბარათი","book_open","F11",()=>DisplayCard());
         discardDraft=Large("ახლის გაუქმება","delete","",CancelDraft);
         discardDraft.Alignment=ToolStripItemAlignment.Right;
         file.DropDownOpening+=(_,_)=>file.DropDownItems[1].Enabled=dirty||editingField!=null;
-        client.DropDownOpening+=(_,_)=>client.DropDownItems[1].Enabled=current!=null;
+        client.DropDownOpening+=(_,_)=>client.DropDownItems[1].Enabled=CommandClient!=null;
         var foot=new StatusStrip{Renderer=Office.Renderer,Font=Office.Toolbar};
         state.Image=Art.Icon("disk");
         status.Image=Art.Icon("folder");
@@ -69,7 +79,7 @@ internal sealed partial class DirectoryForm
         status.BorderSides=ToolStripStatusLabelBorderSides.Left;
         status.BorderStyle=Border3DStyle.SunkenOuter;
         foot.Items.AddRange(new ToolStripItem[]{state,status,count});
-        Controls.AddRange([split,bar,menu,foot]);
+        Controls.AddRange([split,browser,bar,menu,foot]);
     }
 
     void ShowGuide(){
@@ -77,7 +87,7 @@ internal sealed partial class DirectoryForm
         guide.ShowDialog(this);
     }
 
-    void Locate()=>Reveal(current);
+    void Locate(){if(browser.Visible)DisplayCard();else Reveal(current);}
     void Reveal(Client? target){
         search.Clear();mode.SelectedIndex=0;
         if(target!=null)SelectEntity(target);

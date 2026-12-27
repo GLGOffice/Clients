@@ -199,6 +199,7 @@ internal sealed partial class DirectoryForm
         }
         category.Label=label.Text.Trim();category.Color=$"{color.BackColor.R},{color.BackColor.G},{color.BackColor.B}";
         category.UpdatedUtc=DateTime.UtcNow;changes=true;SelectEntity(current);Rebuild();
+        if(browser.Visible)browser.Bind(db,browser.Selected?.Client.Id,false);
     }
     DecisionDialog PreviewName(string id,string original,string found)=>new("RS.ge","გამოვიყენოთ მოძიებული დასახელება?",
         $"ს/კ   {id}"+Environment.NewLine+"ახლა   "+original+Environment.NewLine+"RS.ge   "+found,"გამოყენება","magnifier");

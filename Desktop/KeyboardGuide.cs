@@ -5,7 +5,7 @@ internal sealed class KeyboardGuide : Form
     {
         Text="GLGOffice  —  დახმარება";Icon=Office.AppIcon;
         Font=Office.Body;AutoScaleMode=AutoScaleMode.Dpi;BackColor=Office.PanelColor;
-        ClientSize=new Size(620,540);MinimumSize=new Size(562,380);
+        ClientSize=new Size(640,568);MinimumSize=new Size(562,380);
         StartPosition=FormStartPosition.CenterParent;MinimizeBox=false;ShowInTaskbar=false;
         var (header,_)=Band.Caption("მუშაობა კლიენტებთან","book_open");
         var note=new Label{
@@ -30,11 +30,12 @@ internal sealed class KeyboardGuide : Form
         Key("magnifier","Ctrl+F","ძებნა სახელით, ს/კ-ით ან კონტაქტით");
         Key("group","Ctrl+H","არჩეული კლიენტის ჩვენება იერარქიაში");
         Key("application_view_list","F6","გადასვლა სიასა და ჩანაწერს შორის");
+        Key("application_view_list","F8  /  F11","ცნობარი  /  კლიენტის ბარათი");
         Key("pencil","F2","არჩეული ველის ან კლიენტის შეცვლა");
         Key("application_edit","Alt+F2","კლიენტის დასახელების შეცვლა");
         Key("accept","Enter","ცვლილების გამოყენება ან ჩანაწერის გახსნა");
         Key("cancel","Esc","ველის ცვლილების გაუქმება ან ძებნის გასუფთავება");
-        Key("page_copy","Ctrl+C","არჩეული მნიშვნელობის კოპირება");
+        Key("page_copy","Ctrl+C","მნიშვნელობის ან ცნობარის სტრიქონის კოპირება");
         Key("add","Insert","ჩანაწერის დამატება მიმდინარე ჩანართში");
         Key("delete","Delete","არჩეული ჩანაწერის წაშლა");
         var foot=new Panel{Dock=DockStyle.Bottom,Height=46,Padding=new Padding(10,8,10,8)};
