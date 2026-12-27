@@ -6,7 +6,7 @@ internal sealed class FieldEditor : Panel
 {
     internal readonly TextBox Input=new(){Dock=DockStyle.Fill,BorderStyle=BorderStyle.FixedSingle};
     readonly Label problem=new(){Dock=DockStyle.Bottom,TextAlign=ContentAlignment.MiddleLeft,
-        AccessibleRole=AccessibleRole.Alert,Font=Office.Toolbar,Visible=false,Height=24};
+        AccessibleRole=AccessibleRole.Alert,LiveSetting=System.Windows.Forms.Automation.AutomationLiveSetting.Assertive,Font=Office.Toolbar,Visible=false,Height=24};
     readonly Button apply=Office.Button("","accept",29),cancel=Office.Button("","cancel",29);
     internal event Action<bool>? Finish;
     internal FieldEditor()
@@ -33,7 +33,7 @@ internal sealed class FieldEditor : Panel
         Height=Input.PreferredHeight+Padding.Vertical+2+(error==""?0:problem.Height);
         if(Parent!=null && Bottom>Parent.ClientSize.Height)Top=Math.Max(0,Parent.ClientSize.Height-Height);
         Input.AccessibleDescription=error==""?"Enter • გამოყენება   Esc • გაუქმება":error;
-        if(error!="")AccessibilityNotifyClients(AccessibleEvents.Alert,-1);
+        if(error!="")problem.AccessibilityObject.RaiseLiveRegionChanged();
     }
     internal void Start(InlineField field,Rectangle rect)
     {
