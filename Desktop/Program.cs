@@ -40,7 +40,7 @@ internal sealed partial class DirectoryForm : Form
     Client? current;
     string? folder;
     bool loading,dirty;
-    readonly TreeView tree=new(){Dock=DockStyle.Fill,ImageList=Art.Icons,HideSelection=false,ShowNodeToolTips=true,ItemHeight=22,BorderStyle=BorderStyle.Fixed3D,AccessibleName="კლიენტები"};
+    readonly DirectoryTree tree=new();
     readonly ComboBox mode=MenuList("დაჯგუფება"),level=MenuList("მდებარეობის დონე"),parent=MenuList("მშობელი");
     readonly TextBox search=Input("ძებნა • სახელი ან ს/კ"),legal=Input("სახელწოდება"),vat=Input("ს/კ"),trade=Input("ბრენდი");
     readonly CheckBox tax=new(){Text="გადასახადის გადამხდელი",ThreeState=true,AutoSize=true}, archived=new(){Text="არქივი",AutoSize=true};
@@ -64,27 +64,29 @@ internal sealed partial class DirectoryForm : Form
     internal DirectoryForm()
     {
         Text="GLGOffice  •  კლიენტები";Font=new Font("Segoe UI",9f);AutoScaleMode=AutoScaleMode.Dpi;
-        ClientSize=new(1120,660);MinimumSize=new(974,554);StartPosition=FormStartPosition.CenterScreen;
-        var split=new SplitContainer{Dock=DockStyle.Fill,Width=1120,SplitterDistance=286,Panel1MinSize=228,Panel2MinSize=706,FixedPanel=FixedPanel.Panel1,SplitterWidth=5};
+        ClientSize=new(1180,702);MinimumSize=new(974,554);StartPosition=FormStartPosition.CenterScreen;
+        var split=new SplitContainer{Dock=DockStyle.Fill,Width=1180,SplitterDistance=380,Panel1MinSize=268,Panel2MinSize=674,FixedPanel=FixedPanel.Panel1,SplitterWidth=5};
         InstallCommands(split);
         mode.Items.AddRange(["იერარქია","კატეგორიები","მდებარეობა","დამატების თარიღი","ცვლილების თარიღი","სია","კავშირები"]);
         level.Items.AddRange(["ქვეყანა","რეგიონი","ქალაქი","რაიონი","ქუჩა"]);
         mode.SelectedIndex=0;level.SelectedIndex=2;
         BuildExplorer(split.Panel1);
-        split.Panel2.Controls.Add(editor);
+        BuildPages(split.Panel2);
         BuildEditor();
         Page("ტელეფონი","telephone","ნიშნული","ნომერი","პირი");
         Page("ელფოსტა","email","ნიშნული","ელფოსტა","პირი");
         Page("მისამართი","house","ნიშნული","მისამართი","ქალაქი");
         Page("მონაცემები","book_open","ველი","მნიშვნელობა");
         Page("კავშირები","link","კავშირი","კლიენტი");
-        tree.AfterSelect+=(_,e)=>{if(!loading&&e.Node?.Tag is Client c)SelectEntity(c);};
-        mode.SelectedIndexChanged+=(_,_)=>Rebuild();level.SelectedIndexChanged+=(_,_)=>Rebuild();search.TextChanged+=(_,_)=>Rebuild();
+        tree.AfterSelect+=(_,e)=>{if(!loading)Visit(e.Node);};
+        mode.SelectedIndexChanged+=(_,_)=>Rebuild();
+        level.SelectedIndexChanged+=(_,_)=>Rebuild();
+        search.TextChanged+=(_,_)=>Rebuild(true);
         legal.TextChanged+=(_,_)=>{if(!loading&&current!=null){current.Name=legal.Text.Trim();Caption();Touch();}};
         vat.TextChanged+=(_,_)=>{if(!loading&&current!=null){current.TaxId=Optional(vat.Text);Touch();}};
         trade.TextChanged+=(_,_)=>{if(!loading&&current!=null){current.TradeName=Optional(trade.Text);Touch();}};
-        tax.CheckStateChanged+=(_,_)=>{if(!loading&&current!=null){current.IsTaxPayer=tax.CheckState==CheckState.Indeterminate?null:tax.Checked;Touch();}};
-        archived.CheckedChanged+=(_,_)=>{if(!loading&&current!=null){current.Archived=archived.Checked;Touch();}};
+        tax.CheckStateChanged+=(_,_)=>{if(!loading&&current!=null){current.IsTaxPayer=tax.CheckState==CheckState.Indeterminate?null:tax.Checked;Touch();Rebuild();}};
+        archived.CheckedChanged+=(_,_)=>{if(!loading&&current!=null){current.Archived=archived.Checked;Touch();Rebuild();}};
         parent.SelectionChangeCommitted+=(_,_)=>{if(current!=null){current.ParentId=(parent.SelectedItem as Client)?.Id;Touch();Rebuild();}};
         categories.ItemCheck+=(_,e)=>{
             if(loading||current==null)return;
@@ -94,7 +96,7 @@ internal sealed partial class DirectoryForm : Form
         };
         foreach(var t in new[]{legal,vat,trade})t.Leave+=(_,_)=>{if(!loading&&dirty)BeginInvoke(new Action(Rebuild));};
         FormClosing+=(_,e)=>{if(!Discard())e.Cancel=true;else request?.Cancel();};
-        Rebuild();SelectEntity(null);
+        Rebuild();
     }
     static string? Optional(string? value)=>string.IsNullOrWhiteSpace(value)?null:value.Trim();
     void Info(){
@@ -113,7 +115,10 @@ internal sealed partial class DirectoryForm : Form
         var loaded=DirectoryStore.Read(path);
         var migrated=loaded.Clients.Records.Where(Upgrade).ToList();
         foreach(var row in migrated)row.UpdatedUtc=DateTime.UtcNow;
-        db=loaded;folder=path;dirty=migrated.Count>0;current=null;search.Clear();SelectEntity(db.Clients.Records.FirstOrDefault());Rebuild();
+        var selected=folder==path?current?.Id:null;
+        db=loaded;folder=path;dirty=migrated.Count>0;current=null;
+        if(selected==null){expanded.Clear();previous=null;search.Clear();}
+        SelectEntity(db.Clients.Records.Find(x=>x.Id==selected)??db.Clients.Records.OrderBy(x=>x.Name).FirstOrDefault());Rebuild();
         if(dirty)status.Text="კონტაქტები გარდაიქმნა • შეამოწმეთ და შეინახეთ • "+path;
     }
     void Add(Guid? owner){

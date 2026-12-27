@@ -13,90 +13,126 @@ internal sealed partial class DirectoryForm
             foreach(var child in Branches(node.Nodes))yield return child;
         }
     }
-    void Rebuild()
+
+    static bool Matches(Client c,string term,string digits)
     {
-        loading=true;tree.BeginUpdate();
+        if(term.Length==0)return true;
+        bool Contains(string? part)=>part?.Contains(term,StringComparison.OrdinalIgnoreCase)==true;
+        return Contains(c.Name)||Contains(c.TradeName)||Contains(c.TaxId)||Contains(c.City)||
+            c.Phones.Any(p=>digits.Length>0&&p.Value.Contains(digits,StringComparison.Ordinal))||
+            c.Phones.Concat(c.Emails).Concat(c.Locations).Any(x=>Contains(x.Value)||Contains(x.Person))||
+            c.Locations.Any(x=>Contains(x.City)||Contains(x.Region)||Contains(x.Street)||Contains(x.District)||Contains(x.Country));
+    }
+
+    void Rebuild(bool filtering=false)
+    {
+        if(loading)return;
+        loading=true;
+        tree.BeginUpdate();
         try{
-            level.Visible=mode.SelectedIndex==2;
+            int view=mode.SelectedIndex;
+            level.Visible=view==2;
             if(previous is {} last)
                 expanded[last]=Branches(tree.Nodes).Where(n=>n.IsExpanded).Select(n=>n.Name).ToHashSet();
-            string? selectedGroup=tree.SelectedNode?.Parent?.Name;
+            var old=tree.SelectedNode;
+            string? selectedGroup=old?.Parent?.Name;
+            string? selectedSection=(old as SectionNode)?.Name;
             firstMatch=null;
             tree.Nodes.Clear();
             string term=search.Text.Trim();
+            string digits=term.All(x=>char.IsAsciiDigit(x)||"+-() ".Contains(x))?new string(term.Where(char.IsAsciiDigit).ToArray()):"";
             var all=db.Clients.Records.OrderBy(x=>x.Name).ToList();
             var byId=all.ToDictionary(c=>c.Id);
-            var visible=all.Where(c=>string.Join(" ",c.Name,c.TradeName,c.TaxId,c.Phone,c.City,
-                string.Join(" ",c.Phones.Concat(c.Emails).Concat(c.Locations).Select(f=>f.Value)))
-                .Contains(term,StringComparison.OrdinalIgnoreCase)).ToList();
+            var visible=all.Where(c=>Matches(c,term,digits)).ToList();
+            var matching=visible.Select(c=>c.Id).ToHashSet();
             matches=visible.Count;
-            var keyMode=(mode.SelectedIndex,mode.SelectedIndex==2?level.SelectedIndex:0);
+            var keyMode=(view,view==2?level.SelectedIndex:0);
             previous=term.Length==0?keyMode:null;
-            var groups=new Dictionary<string,TreeNode>();
+            var groups=new Dictionary<string,SectionNode>();
             TreeNode? focus=null;
-            TreeNode Group(string label,string icon){
-                if(string.IsNullOrWhiteSpace(label))label="მითითებული არ არის";
-                if(!groups.TryGetValue(label,out var g)){
-                    g=new TreeNode(label){Name="group:"+label,ImageKey=icon,SelectedImageKey=icon};groups.Add(label,g);tree.Nodes.Add(g);
+            SectionNode Group(string? value,string icon,Category? category=null){
+                string key=$"{view}:"+(category?.Id.ToString()??value?.Trim()??"");
+                if(!groups.TryGetValue(key,out var group)){
+                    string label=string.IsNullOrWhiteSpace(value)?"მითითებული არ არის":value;
+                    group=new SectionNode(key,label,icon,category);
+                    groups.Add(key,group);
+                    if(selectedSection==key&&current==null&&!filtering)focus=group;
                 }
-                return g;
+                return group;
             }
-            TreeNode Node(Client c){
-                string key=c.Archived?"book_open":c.ParentId==null?"group":"user";
-                var node=new TreeNode(c.Name){Name=c.Id.ToString(),ToolTipText=$"{c.Name}   •   {c.TaxId}",Tag=c,ImageKey=key,SelectedImageKey=key,ForeColor=c.Archived?SystemColors.GrayText:SystemColors.WindowText};
-                if(c==visible.FirstOrDefault())firstMatch??=node;
-                if(current==c)focus??=node;
+            ClientNode Node(Client c,TreeNode? parentNode=null,bool related=false){
+                var address=c.Locations.Find(x=>x.IsPrimary);
+                var phone=c.Phones.Find(x=>x.IsPrimary)?.Value;
+                var node=new ClientNode(c,phone==null?"":PhoneText(phone),address?.City??c.City??"",
+                    c.Emails.Find(x=>x.IsPrimary)?.Value??"",address?.Value??"");
+                if(!related&&matching.Contains(c.Id)){
+                    firstMatch??=node;
+                    if(current==c&&(focus==null||selectedGroup==parentNode?.Name))focus=node;
+                }
+                parentNode?.Nodes.Add(node);
                 return node;
             }
-            if(mode.SelectedIndex==0){
-                var include=visible.Select(x=>x.Id).ToHashSet();
+            if(view==0){
+                var include=new HashSet<Guid>(matching);
                 foreach(var c in visible)
                     for(var id=c.ParentId;id.HasValue&&include.Add(id.Value);id=byId[id.Value].ParentId){}
-                var nodes=all.Where(x=>include.Contains(x.Id)).ToDictionary(x=>x.Id,Node);
+                var nodes=all.Where(x=>include.Contains(x.Id)).ToDictionary(x=>x.Id,c=>Node(c));
                 foreach(var c in all.Where(c=>nodes.ContainsKey(c.Id)))
                     (c.ParentId is Guid p?nodes[p].Nodes:tree.Nodes).Add(nodes[c.Id]);
             }
-            else foreach(var c in visible){
-                switch(mode.SelectedIndex){
-                    case 1:
-                        if(c.CategoryIds.Count==0)Group("","tag").Nodes.Add(Node(c));
-                        foreach(var cat in db.Categories.Records.Where(x=>c.CategoryIds.Contains(x.Id))){
-                            var group=Group(cat.Label,"tag");
-                            group.BackColor=Art.ColorOf(cat);group.ForeColor=group.BackColor.GetBrightness()<.57?Color.White:Color.Black;
-                            var entry=Node(c);group.Nodes.Add(entry);if(current==c&&group.Name==selectedGroup)focus=entry;
-                        }
-                        break;
-                    case 2:
-                        string? Part(Address a)=>level.SelectedIndex switch{0=>a.Country,1=>a.Region,2=>a.City,3=>a.District,_=>a.Street};
-                        foreach(var place in c.Locations.Select(Part).Where(x=>x!=null).Distinct().DefaultIfEmpty(level.SelectedIndex==2?c.City:null))
-                            Group(place??"","map").Nodes.Add(Node(c));
-                        break;
-                    case 3:case 4:
-                        Group((mode.SelectedIndex==3?c.CreatedUtc:c.UpdatedUtc).ToLocalTime().ToString("dd.MM.yyyy"),"book_open").Nodes.Add(Node(c));
-                        break;
-                    case 6:
-                        if(c.Links.Count==0)Group("კავშირის გარეშე","link").Nodes.Add(Node(c));
-                        foreach(var link in c.Links){
-                            var src=Node(c);Group(link.Label,"link").Nodes.Add(src);
-                            src.Nodes.Add(Node(byId[link.TargetId]));
-                        }
-                        break;
-                    default:tree.Nodes.Add(Node(c));break;
+            else {
+                var categoriesById=db.Categories.Records.ToDictionary(x=>x.Id);
+                foreach(var c in visible){
+                    switch(view){
+                        case 1:
+                            if(c.CategoryIds.Count==0)Node(c,Group(null,"tag"));
+                            foreach(var id in c.CategoryIds){
+                                var cat=categoriesById[id];
+                                Node(c,Group(cat.Label,"tag",cat));
+                            }
+                            break;
+                        case 2:
+                            string? Part(Address a)=>level.SelectedIndex switch{0=>a.Country,1=>a.Region,2=>a.City,3=>a.District,_=>a.Street};
+                            foreach(var place in c.Locations.Select(Part).Select(x=>x?.Trim()).Where(x=>!string.IsNullOrWhiteSpace(x)).Distinct().DefaultIfEmpty(level.SelectedIndex==2?c.City:null))
+                                Node(c,Group(place,"map"));
+                            break;
+                        case 3:case 4:
+                            var day=(view==3?c.CreatedUtc:c.UpdatedUtc).ToLocalTime();
+                            Node(c,Group(day.ToString("dd.MM.yyyy"),view==3?"page_white_add":"pencil"));
+                            break;
+                        case 6:
+                            if(c.Links.Count==0)Node(c,Group(null,"link"));
+                            foreach(var links in c.Links.GroupBy(x=>x.Label)){
+                                var source=Node(c,Group(links.Key,"link"));
+                                foreach(var link in links)Node(byId[link.TargetId],source,true);
+                            }
+                            break;
+                        default:tree.Nodes.Add(Node(c));break;
+                    }
+                }
+                var ordered=view is 3 or 4
+                    ? groups.Values.OrderByDescending(n=>DateTime.ParseExact(n.Label,"dd.MM.yyyy",System.Globalization.CultureInfo.InvariantCulture))
+                    : groups.Values.OrderBy(n=>n.Name.EndsWith(':')).ThenBy(n=>n.Label);
+                foreach(var n in ordered){
+                    n.Text+=$"  ({n.Nodes.Count})";
+                    tree.Nodes.Add(n);
                 }
             }
-            foreach(TreeNode n in tree.Nodes)
-                if(n.Tag==null)n.Text+=$"  ({n.Nodes.Count})";
             if(term!="")tree.ExpandAll();
             else if(expanded.TryGetValue(keyMode,out var open)){
                 foreach(var n in Branches(tree.Nodes))if(open.Contains(n.Name))n.Expand();
             }else foreach(TreeNode n in tree.Nodes)n.Expand();
-            tree.SelectedNode=focus;focus?.EnsureVisible();
+            focus??=firstMatch;
+            tree.SelectedNode=focus;
+            focus?.EnsureVisible();
         }finally{tree.EndUpdate();loading=false;Info();}
+        Visit(tree.SelectedNode);
     }
     void SelectEntity(Client? c)
     {
         request?.Cancel();loading=true;current=c;
         try{
+            editor.Visible=c!=null;overview.Visible=empty.Visible=false;
             editor.Enabled=rs.Enabled=c!=null;
             Caption();
             legal.Text=c?.Name;trade.Text=c?.TradeName;vat.Text=c?.TaxId;

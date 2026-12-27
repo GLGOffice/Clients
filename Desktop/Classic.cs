@@ -46,7 +46,7 @@ internal sealed partial class DirectoryForm
     }
 
     void Locate(){
-        search.Clear();mode.SelectedIndex=0;Rebuild();tree.Focus();
+        var target=current;search.Clear();if(target!=null)SelectEntity(target);mode.SelectedIndex=0;Rebuild();tree.Focus();
     }
 
     void BuildExplorer(Control panel)
@@ -57,24 +57,50 @@ internal sealed partial class DirectoryForm
         var find=new Panel{Dock=DockStyle.Top,Height=32,Padding=new Padding(0,4,0,3)};
         var clear=new Button{Dock=DockStyle.Right,Width=29,Text="×",AccessibleName="ძებნის გასუფთავება"};
         clear.Click+=(_,_)=>{search.Clear();search.Focus();};
+        var label=new Label{Text="ძებნა",Dock=DockStyle.Left,Width=46,TextAlign=ContentAlignment.MiddleLeft};
         search.Dock=DockStyle.Fill;
-        find.Controls.AddRange([search,clear]);
+        search.PlaceholderText="სახელი, ს/კ, კონტაქტი…";
+        find.Controls.AddRange([search,clear,label]);
         search.KeyDown+=(_,e)=>{
             if(e.KeyCode==Keys.Escape){search.Clear();e.SuppressKeyPress=true;}
-            if(e.KeyCode==Keys.Enter&&firstMatch!=null){tree.SelectedNode=firstMatch;tree.Focus();e.SuppressKeyPress=true;}
+            if(e.KeyCode==Keys.Enter){if(firstMatch!=null){tree.SelectedNode=firstMatch;tree.Focus();}e.SuppressKeyPress=true;}
         };
         var nav=Bar();nav.GripStyle=ToolStripGripStyle.Hidden;
         Tool(nav,"გაშლა","folder",()=>tree.ExpandAll());
         Tool(nav,"აკეცვა","book_open",()=>tree.CollapseAll());
-        Tool(nav,"პოვნა","magnifier",Locate).ToolTipText="იერარქიაში ჩვენება (Ctrl+H)";
+        var options=new ToolStripDropDownButton("დეტალები",Art.Icon("book_open")){AccessibleName="დეტალების ჩვენება"};
+        foreach(var name in new[]{"ტელეფონი და ქალაქი","ელფოსტა","მისამართი","თარიღები","კომპაქტური"}){
+            var kind=(DetailMode)options.DropDownItems.Count;
+            var item=new ToolStripMenuItem(name,Art.Icon(new[]{"telephone","email","map","pencil","group"}[(int)kind])){
+                Checked=kind==tree.Detail
+            };
+            item.Click+=(_,_)=>{
+                tree.Detail=kind;
+                foreach(ToolStripMenuItem choice in options.DropDownItems)choice.Checked=choice==item;
+                tree.Focus();
+            };
+            options.DropDownItems.Add(item);
+        }
+        nav.Items.Add(options);
         box.Controls.AddRange([tree,nav,find,level,mode]);
         var popup=new ContextMenuStrip();
         popup.Items.Add("ქვეკლიენტის დამატება",Art.Icon("user_add"),(_,_)=>Run(()=>{if(current!=null)Add(current.Id);}));
         popup.Items.Add("იერარქიაში ჩვენება",Art.Icon("group"),(_,_)=>Locate());
         popup.Items.Add("ს/კ-ის კოპირება",Art.Icon("page_white_add"),(_,_)=>Run(()=>{if(current?.TaxId is string id)Clipboard.SetText(id);}));
-        popup.Opening+=(_,e)=>e.Cancel=tree.SelectedNode?.Tag is not Client;
+        var copyPhone=popup.Items.Add("ნომრის კოპირება",Art.Icon("telephone"),(_,_)=>Run(()=>CopyPrimary(current?.Phones)));
+        var copyEmail=popup.Items.Add("ელფოსტის კოპირება",Art.Icon("email"),(_,_)=>Run(()=>CopyPrimary(current?.Emails)));
+        popup.Opening+=(_,e)=>{
+            e.Cancel=tree.SelectedNode is not ClientNode;
+            popup.Items[2].Enabled=current?.TaxId!=null;
+            copyPhone.Enabled=current?.Phones.Count>0;
+            copyEmail.Enabled=current?.Emails.Count>0;
+        };
         tree.NodeMouseClick+=(_,e)=>{if(e.Button==MouseButtons.Right)tree.SelectedNode=e.Node;};
         tree.ContextMenuStrip=popup;
+    }
+
+    static void CopyPrimary(List<Contact>? entries){
+        if(entries?.FirstOrDefault(p=>p.IsPrimary) is Contact contact)Clipboard.SetText(contact.Value);
     }
 
     void Caption()=>title.Text=current==null?"კლიენტის დამატება (Ctrl+N)":"რეკვიზიტები";

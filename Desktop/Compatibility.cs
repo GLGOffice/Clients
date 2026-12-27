@@ -84,7 +84,7 @@ internal sealed partial class DirectoryForm
         mode.SelectedIndex=0;tree.ExpandAll();Rebuild();
         if(!tree.Nodes[0].IsExpanded||categories.CheckedItems.Count!=2||!tabs.TabPages[0].Text.Contains("(2)"))throw new Exception("Classic bindings");
         search.Text="000000003";if(matches!=1||firstMatch?.Level!=2)throw new Exception("Nested search");
-        search.Clear();Locate();if(tree.SelectedNode?.Tag!=root)throw new Exception("Locate");
+        search.Clear();SelectEntity(root);Locate();if(tree.SelectedNode?.Tag!=root)throw new Exception("Locate");
         mode.SelectedIndex=0;Capture("Clients.png");mode.SelectedIndex=1;tabs.SelectedIndex=2;Capture("Clients-Categories.png");
     }
 }
