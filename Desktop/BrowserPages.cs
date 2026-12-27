@@ -2,14 +2,17 @@ using GLGOffice.Clients;
 
 internal sealed partial class DirectoryForm
 {
-    readonly GroupBox overview = new(){Dock=DockStyle.Fill,Padding=new Padding(8)};
+    readonly Panel overview = new(){Dock=DockStyle.Fill,BorderStyle=BorderStyle.FixedSingle};
+    Label memberHeading=null!;
+    Label emptyHeading=null!;
+    readonly PictureBox emptyImage=new(){SizeMode=PictureBoxSizeMode.CenterImage,Size=new Size(48,47)};
     readonly ListView members = new(){
         View=View.Details, FullRowSelect=true, MultiSelect=false, HideSelection=false,
         Dock=DockStyle.Fill, SmallImageList=Art.Icons, AccessibleName="ჯგუფის წევრები",
         HeaderStyle=ColumnHeaderStyle.Nonclickable
     };
-    readonly Panel empty = new(){Dock=DockStyle.Fill,Padding=new Padding(14)};
-    readonly Label hint = new(){Dock=DockStyle.Top,Height=46,TextAlign=ContentAlignment.MiddleLeft};
+    readonly Panel empty = new(){Dock=DockStyle.Fill,BackColor=Office.Paper,BorderStyle=BorderStyle.FixedSingle};
+    readonly Label hint = new(){Height=58,ForeColor=Office.Subtle,TextAlign=ContentAlignment.MiddleCenter};
     readonly Button start = new(){Width=210,Height=34,TextImageRelation=TextImageRelation.ImageBeforeText};
     ToolStripButton openMember=null!,editGroup=null!;
 
@@ -35,15 +38,30 @@ internal sealed partial class DirectoryForm
         };
         members.ItemActivate+=(_,_)=>OpenMember();
         members.SelectedIndexChanged+=(_,_)=>openMember.Enabled=members.SelectedItems.Count>0;
-        overview.Controls.AddRange([members,actions]);
-        var buttons=new FlowLayoutPanel{Dock=DockStyle.Top,Height=48};
-        buttons.Controls.Add(start);
+        var (heading,memberText)=Band.Caption("","group");
+        memberHeading=memberText;
+        overview.Controls.AddRange([members,actions,heading]);
+        var (title,emptyText)=Band.Caption("","book_open");
+        emptyText.Text="GLGOffice  ·  კლიენტები";
+        var box=new Panel{BackColor=Office.Paper,Size=new Size(450,232)};
+        var emptyTitle=new Label{Font=Office.Heading,ForeColor=Office.Ink,Height=33,TextAlign=ContentAlignment.MiddleCenter};
+        emptyHeading=emptyTitle;
+        box.Controls.AddRange([emptyImage,emptyTitle,hint,start]);
+        void Position(){
+            box.Location=new Point((empty.ClientSize.Width-box.Width)/2,Math.Max(title.Height+6,(empty.ClientSize.Height-box.Height)/2));
+            emptyImage.Location=new Point((box.Width-emptyImage.Width)/2,4);
+            emptyTitle.SetBounds(0,54,box.Width,32);
+            hint.SetBounds(8,86,box.Width-16,56);
+            start.Location=new Point((box.Width-start.Width)/2,151);
+        }
+        empty.Resize+=(_,_)=>Position();
+        start.UseVisualStyleBackColor=true;
         start.Click+=(_,_)=>Run(()=>{
             if(search.TextLength>0){search.Clear();search.Focus();}
             else if(folder==null)Open();
             else Add(null);
         });
-        empty.Controls.AddRange([buttons,hint]);
+        empty.Controls.AddRange([box,title]);Position();
         panel.Controls.AddRange([editor,overview,empty]);
     }
 
@@ -68,23 +86,32 @@ internal sealed partial class DirectoryForm
         empty.Visible=node==null;
         if (node is SectionNode section)
         {
-            overview.Text=section.Text.Replace("&","&&");
+            memberHeading.Text=section.Text;
             editGroup.Visible=section.Category!=null;
             openMember.Enabled=false;
             members.BeginUpdate();
             members.Items.Clear();
             foreach(ClientNode n in node.Nodes)
-                members.Items.Add(new ListViewItem(new[]{n.Text,n.Record.TaxId??"",n.Phone,n.City}){Tag=n,ImageKey=n.ImageKey});
+                Office.Stripe(members,new ListViewItem(new[]{n.Text,n.Record.TaxId??"",n.Phone,n.City}){Tag=n,ImageKey=n.ImageKey});
             members.EndUpdate();
         }
         else
         {
             bool filter=search.TextLength>0;
-            hint.Text=filter ? "ვერ მოიძებნა. სცადეთ სხვა სახელი, ს/კ ან ნომერი." :
+            emptyHeading.Text=filter?"შედეგები ვერ მოიძებნა":folder==null?"კლიენტების ცნობარი":"ახალი ცნობარი";
+            if(emptyImage.Tag is not bool wasFilter||wasFilter!=filter){
+                emptyImage.Tag=filter;
+                emptyImage.Image?.Dispose();
+                emptyImage.Image=Art.Large(filter?"magnifier":"folder");
+            }
+            hint.Text=filter ? "სცადეთ სხვა სახელი, ს/კ ან ტელეფონის ნომერი." :
                 folder==null ? "აირჩიეთ საქაღალდე კლიენტების გასახსნელად ან ახალი სიის შესაქმნელად." :
                     "სია ცარიელია. დაამატეთ პირველი კლიენტი.";
             start.Text=filter ? "ძებნის გასუფთავება" : folder==null ? "გახსნა (Ctrl+O)" : "ახალი კლიენტი (Ctrl+N)";
-            start.Image=Art.Icon(filter?"delete":folder==null?"folder":"user_add");
+            string icon=filter?"delete":folder==null?"folder":"user_add";
+            if(!Equals(start.Tag,icon)){
+                start.Tag=icon;start.Image?.Dispose();start.Image=Art.Icon(icon);
+            }
         }
     }
 }

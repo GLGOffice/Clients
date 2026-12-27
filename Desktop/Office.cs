@@ -89,7 +89,7 @@ internal sealed class Band : Panel
     {
         if(Office.Contrast || ClientSize.Width<1 || ClientSize.Height<1){base.OnPaintBackground(e);return;}
         using var brush=new LinearGradientBrush(ClientRectangle,
-            dark?Color.FromArgb(90,137,190):Color.White,
+            dark?Color.FromArgb(72,119,173):Color.White,
             dark?Color.FromArgb(33,79,136):Office.PanelColor,LinearGradientMode.Vertical);
         e.Graphics.FillRectangle(brush,ClientRectangle);
         using var rule=new Pen(dark?Color.FromArgb(28,68,116):Office.Edge);

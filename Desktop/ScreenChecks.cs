@@ -108,9 +108,11 @@ internal sealed partial class DirectoryForm
         search.Text="+995 555 12 34";Check(matches==1&&current==root,"Formatted phone");
         search.Clear();Reveal(root);Check(tree.SelectedNode?.Tag==root,"Locate");
         PageShot(0,-1,DetailMode.Contacts,"");
-        EditIdentity(true);Check(legal.Visible&&categories.Visible,"Edit identity");
+        var msg=new Message();
+        Check(ProcessCmdKey(ref msg,Keys.F2)&&legal.Visible&&categories.Visible,"F2 edits identity");
         Capture(this,"-Edit");
-        EditIdentity(false);Check(identity.Visible&&!legal.Visible,"Browse identity");
+        Check(ProcessCmdKey(ref msg,Keys.F2)&&identity.Visible&&!legal.Visible&&!dirty,"F2 returns to record");
+        Check(!firstContact.Visible&&summary.Visible,"Use the directory overview when there are contacts");
         Check(summary.Items.Count==12,"Contact and child overview");
         summary.Items[0].Selected=true;OpenSummary();
         Check(tabs.SelectedTab==recordTabs[0]&&lists[0].SelectedIndices.Count==1,"Overview row navigation");
@@ -158,7 +160,7 @@ internal sealed partial class DirectoryForm
             map.Close();
         }
         Add(branch.Id);legal.Text="საბურთალოს ფილიალი";vat.Text="000000007";Rebuild();Capture(this,"-New");
-        Check(current?.ParentId==branch.Id&&dirty,"Child creation");
+        Check(current?.ParentId==branch.Id&&dirty&&firstContact.Visible&&!summary.Visible,"Child creation and first contact actions");
         DialogShot("-Unsaved",()=>ConfirmPendingChanges());
         Check(!actions.Items[1].Enabled&&!actions.Items[2].Enabled,"Stale contact actions");
         DialogShot("-CancelDraft",CancelDraft,form=>{
@@ -178,6 +180,9 @@ internal sealed partial class DirectoryForm
             LoadFolder(temp.FullName);
             Check(!dirty&&current?.Id==root.Id&&current.Phones[1].IsPrimary&&current.CategoryIds.Count==2,"Save and reopen");
             Size=MinimumSize;Application.DoEvents();
+            EditIdentity(true);Application.DoEvents();
+            Check(legal.Visible&&legal.Width>100&&categories.ClientSize.Width>100&&tabs.ClientSize.Height>85,"Minimum usable editor size");
+            Capture(this,"-Minimum");
             Check(split.Panel2.Right<=split.ClientSize.Width&&tabs.GetTabRect(tabs.TabCount-1).Right<=tabs.Width,"Minimum editor width");
         }finally{temp.Delete(true);}
     }

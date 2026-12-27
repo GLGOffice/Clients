@@ -198,10 +198,10 @@ internal sealed partial class DirectoryForm : Form
         }
         var source=Path.Combine(folder,"Clients.xml");
         if(File.Exists(source)){var backup=Path.Combine(folder,".clients-backup");Directory.CreateDirectory(backup);File.Copy(source,Path.Combine(backup,"Clients.xml"),true);var cat=Path.Combine(folder,DirectoryStore.CategoryFile);if(File.Exists(cat))File.Copy(cat,Path.Combine(backup,DirectoryStore.CategoryFile),true);}
-        db.Save(folder);drafts.Clear();changes=false;EditIdentity(false);SelectEntity(db.Clients.Records.Find(c=>c.Id==id));Rebuild();
+        db.Save(folder);drafts.Clear();changes=false;EditIdentity(false,false);SelectEntity(db.Clients.Records.Find(c=>c.Id==id));Rebuild();
     }
     protected override bool ProcessCmdKey(ref Message msg,Keys key){
-        if(key==Keys.F2&&current!=null&&!lists.Any(l=>l.ContainsFocus)){
+        if(key==Keys.F2&&current!=null){
             EditIdentity(!identityEditor.Visible);return true;
         }
         if(key==Keys.F6){
