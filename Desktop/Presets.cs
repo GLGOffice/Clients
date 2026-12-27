@@ -112,7 +112,7 @@ internal sealed partial class DirectoryForm
         var c=current;if(c==null)return;
         var rows=RowsFor(c,kind);
         object? old=index<0?null:rows[index];
-        using var dialog=new EntryDialog((string)recordTabs[kind].Tag!+(index<0?"  •  დამატება":"  •  შეცვლა"),kind==2);
+        using var dialog=new EntryDialog((string)recordTabs[kind].Tag!+(index<0?"  •  დამატება":"  •  შეცვლა"),recordTabs[kind].ImageKey!,c.ToString(),kind==2);
         var label=dialog.Field(kind==3?"ველი":"ნიშნული",old switch{Contact x=>x.Label,Fact f=>f.Key,Relationship l=>l.Label,_=>null});
         void Unique(string text){
             if(string.IsNullOrWhiteSpace(text)){label.Focus();throw new InvalidDataException("შეავსეთ ველი • "+label.AccessibleName);}
@@ -136,7 +136,7 @@ internal sealed partial class DirectoryForm
         }else{
             var before=old as Contact;
             var primary=new CheckBox{Text="ძირითადი",Checked=rows.Count==0||before?.IsPrimary==true,Enabled=rows.Count!=0&&before?.IsPrimary!=true};
-            dialog.Row("სტატუსი",primary);
+
             ComboBox? region=null;
             if(kind==0){
                 region=MenuList("ქვეყანა");
@@ -152,6 +152,7 @@ internal sealed partial class DirectoryForm
             var value=dialog.Field((string)recordTabs[kind].Tag!,kind==0&&before!=null?PhoneText(before.Value):before?.Value);
             var person=dialog.Field("პირი",before?.Person);
             if(kind==0)value.Leave+=(_,_)=>{try{value.Text=PhoneText(Normalize(value.Text,region!.Text[..2]));}catch(Exception){}};
+            dialog.Primary(primary);
             AddressFields? address=kind==2?new AddressFields(dialog,value,before as Address):null;
             if(!dialog.Accept(this,()=>{
                 Unique(label.Text);

@@ -172,9 +172,9 @@ internal sealed partial class DirectoryForm
     void EditCategory(Category? category)
     {
         if(folder==null)Open();if(folder==null)return;
-        using var dialog=new EntryDialog("კატეგორია");
+        using var dialog=new EntryDialog(category==null?"ახალი კატეგორია":"კატეგორიის შეცვლა","tag","საერთო კატეგორიები");
         var label=dialog.Field("სახელი",category?.Label);
-        var color=new Button{BackColor=category==null?Color.SteelBlue:Art.ColorOf(category)};
+        var color=new Button{Height=29,BackColor=category==null?Color.SteelBlue:Art.ColorOf(category)};
         void Swatch(){
             var c=color.BackColor;
             color.ForeColor=(299*c.R+587*c.G+114*c.B)>140000?Color.Black:Color.White;

@@ -1,36 +1,75 @@
-internal sealed class EntryDialog:Form
+internal sealed class EntryDialog : Form
 {
-    readonly TableLayoutPanel table=new(){Dock=DockStyle.Fill,ColumnCount=4,AutoScroll=true,Padding=new Padding(8)};
-    readonly Button ok=new(){Text="გამოყენება",Width=132,Height=31,Image=Art.Icon("disk"),TextImageRelation=TextImageRelation.ImageBeforeText};
-    readonly Label error=new(){Dock=DockStyle.Bottom,Height=26,Padding=new Padding(10,0,0,0),ForeColor=SystemColors.HotTrack,TextAlign=ContentAlignment.MiddleLeft,AccessibleName="შეცდომა"};
-    public EntryDialog(string title, bool wide=false)
+    readonly TableLayoutPanel table=new(){Dock=DockStyle.Fill,ColumnCount=4,AutoScroll=true,Padding=new Padding(11,10,11,10)};
+    readonly Button ok=Office.Button("გამოყენება","accept",134);
+    readonly Label error=new(){
+        Dock=DockStyle.Bottom,Height=29,Padding=new Padding(15,0,0,0),
+        ForeColor=Office.Contrast?SystemColors.WindowText:Color.DarkRed,Visible=false,
+        TextAlign=ContentAlignment.MiddleLeft,AccessibleName="შეცდომა"
+    };
+    readonly int width;
+    int height=56+52+20;
+    internal EntryDialog(string title,string icon,string subtitle,bool wide=false)
     {
-        Text=title;StartPosition=FormStartPosition.CenterParent;ClientSize=new(wide?640:505,230);
+        Font=Office.Body;BackColor=Office.Paper;ForeColor=Office.Ink;
+        Icon=Office.AppIcon;Text="GLGOffice  —  "+title;StartPosition=FormStartPosition.CenterParent;
+        width=wide?648:500;
         FormBorderStyle=FormBorderStyle.FixedDialog;MinimizeBox=MaximizeBox=ShowInTaskbar=false;
-        table.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,120));
+        table.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,wide?111:118));
         table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));
-        table.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,105));
+        table.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,112));
         table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));
-        var buttons=new FlowLayoutPanel{FlowDirection=FlowDirection.RightToLeft,Height=44,Dock=DockStyle.Bottom,Padding=new Padding(0,0,8,0)};
-        var cancel=new Button{Text="გაუქმება",DialogResult=DialogResult.Cancel,Width=108,Height=31};
-        buttons.Controls.AddRange([cancel,ok]);AcceptButton=ok;CancelButton=cancel;Controls.AddRange([table,error,buttons]);
+        var banner=new Band{Dock=DockStyle.Top,Height=56,Padding=new Padding(13,3,10,3)};
+        var badge=new PictureBox{Image=Art.Large(icon),Dock=DockStyle.Left,Width=44,SizeMode=PictureBoxSizeMode.CenterImage,BackColor=Color.Transparent};
+        var heading=new Label{Text=title,AutoEllipsis=true,TextAlign=ContentAlignment.MiddleLeft,
+            Font=Office.Heading,Dock=DockStyle.Top,Height=28,BackColor=Color.Transparent,UseMnemonic=false};
+        var subhead=new Label{Text=subtitle,AutoEllipsis=true,TextAlign=ContentAlignment.MiddleLeft,
+            Font=Office.Toolbar,Dock=DockStyle.Fill,BackColor=Color.Transparent,UseMnemonic=false,ForeColor=Office.Subtle};
+        banner.Controls.AddRange([subhead,heading,badge]);
+        var buttons=new FlowLayoutPanel{FlowDirection=FlowDirection.RightToLeft,Height=52,Dock=DockStyle.Bottom,
+            BackColor=Office.PanelColor,Padding=new Padding(0,8,11,0)};
+        var cancel=Office.Button("გაუქმება","cancel",115);
+        cancel.DialogResult=DialogResult.Cancel;
+        buttons.Controls.AddRange([cancel,ok]);
+        AcceptButton=ok;CancelButton=cancel;
+        Controls.AddRange([table,error,buttons,banner]);
     }
 
-    int NewRow()
+    int NewRow(int pixels=35)
     {
         int row=table.RowCount++;
-        table.RowStyles.Add(new RowStyle(SizeType.Absolute,34));
-        ClientSize=new Size(ClientSize.Width,Math.Min(616,90+table.RowCount*34));
+        table.RowStyles.Add(new RowStyle(SizeType.Absolute,pixels));
+        height+=pixels;
+        ClientSize=new Size(width,Math.Min(630,height));
         return row;
     }
 
     void Cell(int row,int col,int span,string name,Control field)
     {
-        table.Controls.Add(new Label{Text=name,AutoSize=true,Anchor=AnchorStyles.Left},col,row);
+        var label=new Label{Text=name,AutoSize=true,Anchor=AnchorStyles.Right,ForeColor=Office.Subtle,Margin=new Padding(2,0,8,0)};
+        table.Controls.Add(label,col,row);
         field.AccessibleName=name;
-        field.Dock=DockStyle.Fill;
+        field.Anchor=AnchorStyles.Left|AnchorStyles.Right;field.Dock=DockStyle.None;
         table.Controls.Add(field,col+1,row);
         table.SetColumnSpan(field,span);
+    }
+
+    internal void Section(string text,Button? action=null)
+    {
+        int row=NewRow(39);
+        var band=new Panel{Dock=DockStyle.Fill,BackColor=Office.Wash,Padding=new Padding(7,2,2,2)};
+        band.Controls.Add(new Label{Text=text,Dock=DockStyle.Fill,Font=Office.Bold,TextAlign=ContentAlignment.MiddleLeft});
+        if(action!=null){action.Dock=DockStyle.Right;band.Controls.Add(action);}
+        table.Controls.Add(band,0,row);table.SetColumnSpan(band,4);
+    }
+
+    internal void Primary(CheckBox field)
+    {
+        int row=NewRow(29);
+        field.AccessibleName="ძირითადი";
+        field.AutoSize=true;
+        field.Anchor=AnchorStyles.Left;
+        table.Controls.Add(field,1,row);table.SetColumnSpan(field,3);
     }
     public void Row(string name, Control field)=>Cell(NewRow(),0,3,name,field);
     public (TextBox,TextBox) Pair(string left,string? first,string right,string? second)
@@ -38,8 +77,7 @@ internal sealed class EntryDialog:Form
         int row=NewRow();
         var a=new TextBox{Text=first??""};
         var b=new TextBox{Text=second??""};
-        Cell(row,0,1,left,a);
-        Cell(row,2,1,right,b);
+        Cell(row,0,1,left,a);Cell(row,2,1,right,b);
         return (a,b);
     }
     public TextBox Field(string name,string? text)
@@ -51,7 +89,8 @@ internal sealed class EntryDialog:Form
         ok.Click+=(_,_)=>{
             try{validate();DialogResult=DialogResult.OK;}
             catch(Exception e) when (e is InvalidDataException or ArgumentException){
-                error.Text=e.Message;
+                if(!error.Visible)ClientSize=new Size(ClientSize.Width,ClientSize.Height+error.Height);
+                error.Text=e.Message;error.Visible=true;
                 System.Media.SystemSounds.Exclamation.Play();
             }
         };
@@ -61,31 +100,32 @@ internal sealed class EntryDialog:Form
 
 internal sealed class DecisionDialog:Form
 {
-    readonly FlowLayoutPanel buttons=new(){Dock=DockStyle.Bottom,Height=44,FlowDirection=FlowDirection.RightToLeft,Padding=new Padding(0,0,8,0)};
     internal DecisionDialog(string heading,string prompt,string detail,string action,string icon,bool offerDiscard=false)
     {
-        Text=heading;
+        Text=heading;Icon=Office.AppIcon;Font=Office.Body;
+        BackColor=Office.Paper;ForeColor=Office.Ink;
         StartPosition=FormStartPosition.CenterParent;
         FormBorderStyle=FormBorderStyle.FixedDialog;
         MinimizeBox=MaximizeBox=ShowInTaskbar=false;
-        ClientSize=new(516,174);
-        var message=new Label{Text=prompt,Image=Art.Icon(icon),ImageAlign=ContentAlignment.MiddleLeft,TextAlign=ContentAlignment.MiddleLeft,
-            Dock=DockStyle.Top,Height=42,Padding=new Padding(10,0,5,0)};
-        message.Text="       "+prompt;
-        var value=new TextBox{Text=detail,Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Vertical,AccessibleName=heading,Dock=DockStyle.Fill};
-        var box=new Panel{Padding=new Padding(10,0,10,9),Dock=DockStyle.Fill};
-        box.Controls.Add(value);
+        var buttons=new FlowLayoutPanel{Dock=DockStyle.Bottom,Height=52,FlowDirection=FlowDirection.RightToLeft,
+            BackColor=Office.PanelColor,Padding=new Padding(0,8,10,0)};
+        var badge=new PictureBox{Image=Art.Large(icon),Size=new Size(34,34),Location=new Point(16,15),SizeMode=PictureBoxSizeMode.CenterImage};
+        var message=new Label{Text=prompt,Font=Office.Bold,UseMnemonic=false,TextAlign=ContentAlignment.MiddleLeft,Location=new Point(62,10),Size=new Size(444,29)};
+        int needed=TextRenderer.MeasureText(detail,Font,new Size(424,800),TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix).Height+9;
+        int boxHeight=Math.Clamp(needed,30,146);
+        var value=new TextBox{Text=detail,Multiline=true,ReadOnly=true,TabStop=false,ScrollBars=needed>boxHeight?ScrollBars.Vertical:ScrollBars.None,
+            BorderStyle=BorderStyle.None,BackColor=Office.Paper,ForeColor=Office.Subtle,AccessibleName=heading,Location=new Point(65,42),Size=new Size(424,boxHeight)};
+        ClientSize=new(510,42+boxHeight+14+buttons.Height);
         Button Choice(string text,DialogResult answer){
-            var button=new Button{Text=text,DialogResult=answer,Height=32,Width=138};
-            buttons.Controls.Add(button);
-            return button;
+            var button=new Button{Text=text,DialogResult=answer,Height=30,Width=136,UseVisualStyleBackColor=true,ForeColor=SystemColors.ControlText};
+            buttons.Controls.Add(button);return button;
         }
         var cancel=Choice("გაუქმება",DialogResult.Cancel);
         CancelButton=cancel;
         if(offerDiscard)Choice("არ შეინახო",DialogResult.No);
         var confirm=Choice(action,DialogResult.Yes);
         AcceptButton=offerDiscard?confirm:cancel;
-        Controls.AddRange([box,message,buttons]);
+        Controls.AddRange([badge,message,value,buttons]);
         Shown+=(_,_)=>{value.Select(0,0);cancel.Focus();};
     }
 }

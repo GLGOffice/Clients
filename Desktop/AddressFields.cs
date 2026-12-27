@@ -10,8 +10,8 @@ internal sealed class AddressFields
     public AddressFields(EntryDialog dlg,TextBox value,Address? a)
     {
         text=value;
-        var map=new Button{Text="რუკა და მისამართის ძებნა",Image=Art.Icon("map"),TextImageRelation=TextImageRelation.ImageBeforeText};
-        dlg.Row("OpenStreetMap",map);
+        var map=Office.Button("რუკაზე არჩევა…","map",159);
+        dlg.Section("მდებარეობა",map);
         (country,region)=dlg.Pair("ქვეყანა",a?.Country,"რეგიონი",a?.Region);
         (city,district)=dlg.Pair("ქალაქი",a?.City,"რაიონი",a?.District);
         street=dlg.Field("ქუჩა",a?.Street);

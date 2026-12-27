@@ -22,7 +22,7 @@ internal static class Art
     static ImageList Padded(){
         var list=new ImageList{ColorDepth=ColorDepth.Depth32Bit,ImageSize=new Size(20,25)};
         _=list.Handle;
-        foreach(string key in Icons.Images.Keys){
+        foreach(string key in Icons.Images.Keys.OfType<string>()){
             using var bitmap=new Bitmap(20,25);
             using(var g=Graphics.FromImage(bitmap))Icons.Draw(g,2,4,Icons.Images.IndexOfKey(key));
             list.Images.Add(key,bitmap);
