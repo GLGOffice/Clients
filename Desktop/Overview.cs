@@ -52,8 +52,11 @@ internal sealed partial class DirectoryForm
             if(current!=null)Add(current.Id);
         }));
         openSummary=Tool(tools,"გახსნა","folder",OpenSummary);
-        copySummary=Tool(tools,"კოპირება","page_white_add",()=>{
-            if(summary.SelectedItems.Count>0&&summary.SelectedItems[0].SubItems[2].Text is {Length:>0} value)Clipboard.SetText(value);
+        copySummary=Tool(tools,"კოპირება","page_copy",()=>{
+            if(summary.SelectedItems.Count==0)return;
+            var row=summary.SelectedItems[0];
+            string value=row.Tag is ListViewItem original?original.SubItems[1].Text:row.SubItems[2].Text;
+            if(value.Length>0)Clipboard.SetText(value);
         });
         foreach(var name in new[]{"ტიპი","ნიშნული","მნიშვნელობა","პირი / ქალაქი"})summary.Columns.Add(name);
         summary.Resize+=(_,_)=>{
@@ -113,7 +116,13 @@ internal sealed partial class DirectoryForm
                 var tab=recordTabs[i];
                 foreach(ListViewItem item in lists[i].Items){
                     string extra=item.SubItems.Count>2?item.SubItems[2].Text:"";
-                    AddRow([(string)tab.Tag!,item.Text,item.SubItems[1].Text,extra],item.ImageKey!,item);
+                    // The city already has a column. Keep the exact source in the
+                    // address tab and use it for copying, even when the summary is short.
+                    string value=item.SubItems[1].Text;
+                    string suffix=", "+extra;
+                    if(item.Tag is GLGOffice.Clients.Location && extra.Length>0 && value.Length>suffix.Length &&
+                        value.EndsWith(suffix,StringComparison.OrdinalIgnoreCase))value=value[..^suffix.Length];
+                    AddRow([(string)tab.Tag!,item.Text,value,extra],item.ImageKey!,item);
                 }
             }
             foreach(var child in db.Clients.Records.Where(x=>x.ParentId==current.Id).OrderBy(x=>x.Name)){

@@ -156,8 +156,14 @@ internal sealed class DirectoryTree : TreeView
         }
         else if (node is ClientNode row)
         {
-            bool showId = right-left >= Px(195) && row.Record.TaxId != null;
-            int nameEnd = showId ? right-Px(88) : right;
+            // At small widths or deep levels keep the branch name legible.
+            // The tooltip and accessible description always carry the full identifier.
+            int Measure(string value,Font font) => TextRenderer.MeasureText(g,value,font,Size.Empty,
+                TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding).Width;
+            int idSpace = row.Record.TaxId is string id ? Measure(id,Font)+Px(12) : 0;
+            int nameSpace = Measure(row.Text,node.Nodes.Count>0 ? strong : Font);
+            bool showId = idSpace>0 && right-left-idSpace >= nameSpace;
+            int nameEnd = showId ? right-idSpace : right;
             Write(row.Text,left,area.Top,nameEnd,half,ink,node.Nodes.Count>0);
             if (showId) Write(row.Record.TaxId,nameEnd+Px(2),area.Top,right,half,secondary,false,true);
             if(detail!=DetailMode.Compact){
@@ -169,6 +175,7 @@ internal sealed class DirectoryTree : TreeView
                 };
                 if(description.Length==0&&detail==DetailMode.Contacts)description=row.Email;
                 if(row.Record.Archived){
+                    if(detail==DetailMode.Contacts&&row.Phone.Length>0&&Measure(description,Font)>right-left-Px(61))description=row.Phone;
                     Write("არქივი",right-Px(55),area.Top+half,right,half,ink,false,true);
                     right-=Px(61);
                 }

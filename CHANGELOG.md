@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.0-beta.7
+
+- Give the directory and selected client separate pane headers. Browse the client name, tax ID, brand, taxpayer status and categories before opening the editor with F2.
+- Simplify tree rows and group related contacts in the overview. Keep detail choices, contact tabs and keyboard navigation.
+- Add shortcuts for the first phone, email or address on a new record. Clarify how to open a directory and recover from a search with no matches.
+- Reorganize contact, map and confirmation dialogs with aligned labels, larger FatCow icons and the affected client’s name where relevant.
+- Extend the Windows checks to cover F2, new client actions and the minimum window layout. The V1 XML contract is unchanged.
+
 ## 1.0.0-beta.6
 
 - Show VAT IDs and switchable details in the native client tree. Compare group members, search formatted numbers and open parents or linked clients.

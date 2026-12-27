@@ -125,6 +125,7 @@ internal sealed partial class DirectoryForm
     void BuildEditor(){
         var (caption,text)=Band.Caption("","building");
         recordTitle=text;
+        identity.ParentRequested+=Reveal;
         caption.Controls.Add(editIdentity);
         editIdentity.Dock=DockStyle.Right;editIdentity.BringToFront();recordTitle.BringToFront();
         editIdentity.Click+=(_,_)=>EditIdentity(!identityEditor.Visible);

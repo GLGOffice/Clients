@@ -135,7 +135,7 @@ internal sealed partial class DirectoryForm
             }))return;
         }else{
             var before=old as Contact;
-            var primary=new CheckBox{Text="ძირითადი",Checked=rows.Count==0||before?.IsPrimary==true,Enabled=rows.Count!=0&&before?.IsPrimary!=true};
+            using var primary=new CheckBox{Text="ძირითადი",Checked=rows.Count==0||before?.IsPrimary==true,Enabled=rows.Count!=0&&before?.IsPrimary!=true};
 
             ComboBox? region=null;
             if(kind==0){

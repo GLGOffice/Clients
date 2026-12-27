@@ -46,6 +46,7 @@ internal sealed class IdentityStrip : Panel
         Dock=DockStyle.Fill,WrapContents=false,AutoScroll=true,Margin=Padding.Empty
     };
     readonly ToolTip tips=new();
+    internal event Action<Client>? ParentRequested;
     static Label Field()=>new(){AutoEllipsis=true,UseMnemonic=false,Dock=DockStyle.Fill,
         Font=Office.Bold,ForeColor=Office.Ink,TextAlign=ContentAlignment.MiddleLeft};
 
@@ -85,7 +86,13 @@ internal sealed class IdentityStrip : Panel
                 tags.Controls.Add(new Label{Text=category.Label,AutoSize=true,UseMnemonic=false,ForeColor=Office.Ink,Margin=new Padding(1,1,11,0)});
             }
             if(c.ParentId is Guid id && db.Clients.Records.Find(x=>x.Id==id) is Client parent)
-                tags.Controls.Add(new Label{Text="მშობელი  ·  "+parent.Name,UseMnemonic=false,AutoSize=true,ForeColor=Office.Subtle,Margin=new Padding(4,1,5,0)});
+            {
+                var link=new LinkLabel{Text="მშობელი  ·  "+parent.Name,UseMnemonic=false,AutoSize=true,
+                    LinkColor=Office.Contrast?SystemColors.HotTrack:Color.FromArgb(24,82,145),
+                    LinkBehavior=LinkBehavior.HoverUnderline,Margin=new Padding(4,1,5,0),AccessibleName="მშობელი  "+parent.Name};
+                link.LinkClicked+=(_,_)=>ParentRequested?.Invoke(parent);
+                tags.Controls.Add(link);
+            }
             if(tags.Controls.Count==0)tags.Controls.Add(new Label{Text="კატეგორია არ არის მითითებული",AutoSize=true,ForeColor=Office.Subtle,Margin=new Padding(3,1,0,0)});
         }finally{tags.ResumeLayout();}
     }

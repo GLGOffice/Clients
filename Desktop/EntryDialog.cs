@@ -66,10 +66,16 @@ internal sealed class EntryDialog : Form
     internal void Primary(CheckBox field)
     {
         int row=NewRow(29);
-        field.AccessibleName="ძირითადი";
-        field.AutoSize=true;
-        field.Anchor=AnchorStyles.Left;
-        table.Controls.Add(field,1,row);table.SetColumnSpan(field,3);
+        if(field.Enabled){
+            field.AccessibleName="ძირითადი";
+            field.AutoSize=true;
+            field.Anchor=AnchorStyles.Left;
+            table.Controls.Add(field,1,row);table.SetColumnSpan(field,3);
+        }else{
+            var status=new Label{Text="      ძირითადი",Image=Art.Icon("star"),ImageAlign=ContentAlignment.MiddleLeft,
+                TextAlign=ContentAlignment.MiddleLeft,ForeColor=Office.Ink,Font=Office.Toolbar,Dock=DockStyle.Fill};
+            table.Controls.Add(status,1,row);table.SetColumnSpan(status,3);
+        }
     }
     public void Row(string name, Control field)=>Cell(NewRow(),0,3,name,field);
     public (TextBox,TextBox) Pair(string left,string? first,string right,string? second)

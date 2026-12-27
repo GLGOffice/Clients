@@ -114,6 +114,8 @@ internal sealed partial class DirectoryForm
         Check(ProcessCmdKey(ref msg,Keys.F2)&&identity.Visible&&!legal.Visible&&!dirty,"F2 returns to record");
         Check(!firstContact.Visible&&summary.Visible,"Use the directory overview when there are contacts");
         Check(summary.Items.Count==12,"Contact and child overview");
+        Check(summary.Items[4].SubItems[2].Text=="გალაკტიონ ტაბიძის ქ. 8"&&
+            lists[2].Items[0].SubItems[1].Text==root.Locations[0].Value,"City display preserves exact address");
         summary.Items[0].Selected=true;OpenSummary();
         Check(tabs.SelectedTab==recordTabs[0]&&lists[0].SelectedIndices.Count==1,"Overview row navigation");
         PageShot(0,0,DetailMode.Contacts,"-Phones");
@@ -173,6 +175,10 @@ internal sealed partial class DirectoryForm
         actions.Items[3].PerformClick();
         Check(root.Phones[1].IsPrimary&&!root.Phones[0].IsPrimary&&tree.SelectedNode is ClientNode n&&
             n.Phone==PhoneText(root.Phones[1].Value),"Primary contact change");
+        Size=MinimumSize;Application.DoEvents();
+        EditIdentity(true);Application.DoEvents();
+        Check(legal.Visible&&legal.Width>100&&categories.ClientSize.Width>100&&tabs.ClientSize.Height>85,"Minimum usable editor size");
+        Capture(this,"-Minimum");
         var temp=Directory.CreateTempSubdirectory("GLGOffice-Clients-");
         try{
             folder=temp.FullName;
@@ -180,9 +186,6 @@ internal sealed partial class DirectoryForm
             LoadFolder(temp.FullName);
             Check(!dirty&&current?.Id==root.Id&&current.Phones[1].IsPrimary&&current.CategoryIds.Count==2,"Save and reopen");
             Size=MinimumSize;Application.DoEvents();
-            EditIdentity(true);Application.DoEvents();
-            Check(legal.Visible&&legal.Width>100&&categories.ClientSize.Width>100&&tabs.ClientSize.Height>85,"Minimum usable editor size");
-            Capture(this,"-Minimum");
             Check(split.Panel2.Right<=split.ClientSize.Width&&tabs.GetTabRect(tabs.TabCount-1).Right<=tabs.Width,"Minimum editor width");
         }finally{temp.Delete(true);}
     }

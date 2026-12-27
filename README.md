@@ -27,7 +27,9 @@ RS.ge sends only the selected tax identifier to the Revenue Service on request. 
 
 ### Desktop preview
 
-[Browse the full Windows screenshot gallery](Screens.md). The examples use fictional records.
+[Browse the Windows screenshot gallery](Screens.md). The examples use fictional records.
+
+Select a client in the left pane to browse its record. Click **შეცვლა** or press F2 to edit identity, parent, tax status or category membership. **დასრულება** or F2 returns to the overview with edits pending. Press Ctrl+S to write all changes. New clients open in edit mode. The contact tabs work in both modes.
 
 In the tree, choose **დეტალები** to show the primary phone and city, email, address, creation and modification dates, or compact rows. Selecting a group shows a member table. Double-click a member to open it. **საერთო** combines contacts, metadata, links and direct branches. Double-click an entry to jump to its tab or open a branch.
 
@@ -35,7 +37,7 @@ Press F6 to move between navigation and the current page. Use Ctrl+C in a contac
 
 Use Ctrl+O to open a directory, Ctrl+Shift+N to add a branch and Ctrl+H to reveal a client in the hierarchy. In search, Enter opens the first match and Escape clears the filter. Right-click a client for shortcuts. In a contact list use Insert, Enter or Delete.
 
-![Client directory with sample addresses and contact counts](https://github.com/GLGOffice/Clients/releases/download/v1.0.0-beta.6/Clients.png)
+![Client directory with sample addresses and contact counts](https://github.com/GLGOffice/Clients/releases/download/v1.0.0-beta.7/Clients.png)
 
 ## Organization directory · V1
 
@@ -47,4 +49,4 @@ Telephone, Email and Location use label, value, isPrimary and optional person. T
 
 Open the address editor's map for suggestions. Typing in map search sends that query to Photon after a pause. Clicking a point sends coordinates to reverse geocode. The selected pin stays exact even if the nearest named feature is offset. Drag to pan or use arrow keys, plus/minus and Enter. Manually entered coordinates work offline. Public map and geocoder endpoints are for light interactive use. Configure GLGOFFICE_PHOTON and GLGOFFICE_TILES with trusted compatible base URLs for private deployments. Map data © OpenStreetMap contributors. See CREDITS.txt for attribution.
 
-![Categories and addresses](https://github.com/GLGOffice/Clients/releases/download/v1.0.0-beta.6/Clients-Categories.png)
+![Categories and addresses](https://github.com/GLGOffice/Clients/releases/download/v1.0.0-beta.7/Clients-Categories.png)
