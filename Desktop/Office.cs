@@ -7,17 +7,17 @@ internal static class Office
     internal static bool Contrast => SystemInformation.HighContrast;
     internal static Color Ink => Contrast ? SystemColors.WindowText : Color.FromArgb(31,55,85);
     internal static Color Subtle => Contrast ? SystemColors.WindowText : Color.FromArgb(74,96,122);
-    internal static Color Edge => Contrast ? SystemColors.WindowFrame : Color.FromArgb(126,155,188);
+    internal static Color Edge => Contrast ? SystemColors.WindowFrame : Color.FromArgb(113,149,194);
     internal static Color Paper => SystemColors.Window;
     internal static Color Wash => Contrast ? Paper : Color.FromArgb(242,247,253);
-    internal static Color PanelColor => Contrast ? SystemColors.Control : Color.FromArgb(222,232,245);
+    internal static Color PanelColor => Contrast ? SystemColors.Control : Color.FromArgb(190,214,244);
     internal static readonly Font Body=new("Segoe UI",9.75f);
     internal static readonly Font Bold=new("Segoe UI",9.75f,FontStyle.Bold);
     internal static readonly Font Toolbar=new("Segoe UI",9.25f);
     internal static readonly Font Heading=new("Segoe UI",12.5f,FontStyle.Bold);
 
     internal static readonly ToolStripRenderer Renderer = Contrast ? new ToolStripSystemRenderer() :
-        new ToolStripProfessionalRenderer(new Palette()){RoundedEdges=false};
+        new ClassicRenderer(new Palette()){RoundedEdges=false};
 
     sealed class Palette:ProfessionalColorTable
     {
@@ -36,7 +36,7 @@ internal static class Office
         public override Color ButtonSelectedBorder=>Color.FromArgb(195,139,53);
     }
 
-    internal static Button Button(string text,string icon,int width=115) => new(){
+    internal static Button Button(string text,string icon,int width=115) => new RaisedButton{
         Text=text, Image=Art.Icon(icon), Width=width, Height=29, AutoEllipsis=true,
         TextImageRelation=TextImageRelation.ImageBeforeText, UseVisualStyleBackColor=true,
         ForeColor=SystemColors.ControlText, Font=Toolbar, AccessibleName=text
@@ -44,10 +44,11 @@ internal static class Office
 
     internal static void Dress(ListView list)
     {
+        Luna.Headings(list);
         list.SmallImageList=Art.Rows;
         list.Font=Body;
         list.ShowItemToolTips=true;
-        list.BorderStyle=BorderStyle.Fixed3D;
+        list.BorderStyle=BorderStyle.FixedSingle;
     }
     internal static void Stripe(ListView list,ListViewItem item)
     {
@@ -88,10 +89,10 @@ internal sealed class Band : Panel
     protected override void OnPaintBackground(PaintEventArgs e)
     {
         if(Office.Contrast || ClientSize.Width<1 || ClientSize.Height<1){base.OnPaintBackground(e);return;}
-        using var brush=new LinearGradientBrush(ClientRectangle,
-            dark?Color.FromArgb(72,119,173):Color.White,
-            dark?Color.FromArgb(33,79,136):Office.PanelColor,LinearGradientMode.Vertical);
-        e.Graphics.FillRectangle(brush,ClientRectangle);
+        if(dark)Luna.Shine(e.Graphics,ClientRectangle,Color.FromArgb(84,152,222),Color.FromArgb(45,108,186),
+            Color.FromArgb(22,83,167),Color.FromArgb(43,111,190));
+        else Luna.Shine(e.Graphics,ClientRectangle,Color.White,Color.FromArgb(232,243,255),
+            Color.FromArgb(217,234,255),Color.FromArgb(203,223,249));
         using var rule=new Pen(dark?Color.FromArgb(28,68,116):Office.Edge);
         e.Graphics.DrawLine(rule,0,Height-1,Width,Height-1);
         e.Graphics.DrawLine(SystemPens.ControlLightLight,0,0,Width,0);
@@ -99,7 +100,7 @@ internal sealed class Band : Panel
 
     internal static (Band,Label) Caption(string text,string icon)
     {
-        var bar=new Band(true){Dock=DockStyle.Top,Height=39,Padding=new Padding(9,4,6,5)};
+        var bar=new Band(true){Dock=DockStyle.Top,Height=35,Padding=new Padding(6,3,5,4)};
         var label=new Label{AutoEllipsis=true,TextAlign=ContentAlignment.MiddleLeft,
             UseMnemonic=false,Font=Office.Heading,Dock=DockStyle.Fill,Text=text,BackColor=Color.Transparent,
             ForeColor=Office.Contrast?SystemColors.ActiveCaptionText:Color.White};

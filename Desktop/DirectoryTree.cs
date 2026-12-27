@@ -1,10 +1,11 @@
 using GLGOffice.Clients;
 
-internal enum DetailMode { Contacts, Email, Address, Dates, Compact }
+internal enum DetailMode { Contacts, Email, Address, Dates, Compact, Tags }
 
 internal sealed class ClientNode : TreeNode
 {
     internal readonly Client Record;
+    internal Category[] Badges=[];
     internal readonly string Phone, City, Email, Address, Added, Modified;
     internal ClientNode(Client client, string phone, string city, string email, string address)
         : base(string.IsNullOrWhiteSpace(client.Name) ? "ახალი კლიენტი" : client.Name)
@@ -33,7 +34,7 @@ internal sealed class SectionNode : TreeNode
         Label = label;
         Name = key;
         Category = category;
-        ImageKey = SelectedImageKey = icon;
+        ImageKey = SelectedImageKey = category?.Id.ToString()??icon;
     }
 }
 
@@ -42,6 +43,19 @@ internal sealed class SectionNode : TreeNode
 internal sealed class DirectoryTree : TreeView
 {
     Font? strong;
+    readonly ImageList glyphs=new(){ColorDepth=ColorDepth.Depth32Bit,ImageSize=new Size(16,16)};
+    readonly Dictionary<Guid,string> tagColors=[];
+    internal void SetTags(Dictionary<Guid,Category> tags)
+    {
+        if(tags.Count==tagColors.Count&&tags.All(kv=>tagColors.GetValueOrDefault(kv.Key)==kv.Value.Color))return;
+        foreach(var id in tagColors.Keys)glyphs.Images.RemoveByKey(id.ToString());
+        tagColors.Clear();
+        foreach(var (id,tag) in tags){
+            using var bitmap=TagArt.Paint(Art.ColorOf(tag));
+            glyphs.Images.Add(id.ToString(),bitmap);
+            tagColors[id]=tag.Color;
+        }
+    }
     DetailMode detail;
     [System.ComponentModel.DefaultValue(DetailMode.Contacts)]
     internal DetailMode Detail {
@@ -57,7 +71,12 @@ internal sealed class DirectoryTree : TreeView
     internal DirectoryTree()
     {
         Dock = DockStyle.Fill;
-        ImageList = Art.Icons;
+        _=glyphs.Handle;
+        foreach(string key in Art.Icons.Images.Keys.OfType<string>()){
+            using var image=Art.Icon(key);
+            glyphs.Images.Add(key,image);
+        }
+        ImageList=glyphs;
         AccessibleName = "კლიენტები";
         BorderStyle = BorderStyle.None;
         HideSelection = false;
@@ -84,7 +103,7 @@ internal sealed class DirectoryTree : TreeView
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing) strong?.Dispose();
+        if(disposing){strong?.Dispose();glyphs.Dispose();}
         base.Dispose(disposing);
     }
 
@@ -120,10 +139,8 @@ internal sealed class DirectoryTree : TreeView
         var secondary = highlight ? ink : Office.Subtle;
         var bg = highlight ? SystemColors.Highlight : selected ? Color.FromArgb(215,233,252) : group ? Office.PanelColor : Office.Paper;
         if(selected&&!highlight){
-            using var selectedBrush=new System.Drawing.Drawing2D.LinearGradientBrush(area,
-                Color.FromArgb(243,249,255),Focused?Color.FromArgb(189,217,248):Color.FromArgb(216,231,247),90f);
-            g.FillRectangle(selectedBrush,area);
-            using var edge=new Pen(Focused?Color.FromArgb(70,128,190):Office.Edge);
+            Luna.Chrome(g,area,Focused);
+            using var edge=new Pen(Focused?Color.FromArgb(211,139,22):Office.Edge);
             g.DrawRectangle(edge,area.Left,area.Top,area.Width-1,area.Height-1);
         }else{
             using var surface=new SolidBrush(bg);
@@ -146,11 +163,7 @@ internal sealed class DirectoryTree : TreeView
         }
         if (node is SectionNode section)
         {
-            if (section.Category != null) {
-                using var brush = new SolidBrush(Art.ColorOf(section.Category));
-                g.FillRectangle(brush, left, area.Top+Px(4), Px(6), area.Height-Px(8));
-                left += Px(12);
-            }
+            if(!Office.Contrast&&!selected)Luna.Chrome(g,area);
             Write(section.Label,left,area.Top,right-Px(43),area.Height,ink,true);
             Write(node.Nodes.Count.ToString(),right-Px(42),area.Top,right,area.Height,ink,true,true);
         }
@@ -167,10 +180,25 @@ internal sealed class DirectoryTree : TreeView
             Write(row.Text,left,area.Top,nameEnd,half,ink,node.Nodes.Count>0);
             if (showId) Write(row.Record.TaxId,nameEnd+Px(2),area.Top,right,half,secondary,false,true);
             if(detail!=DetailMode.Compact){
+                int y=area.Top+half-Px(1);
+                void DrawTag(Category tag,int x){
+                    int index=glyphs.Images.IndexOfKey(tag.Id.ToString());
+                    if(index>=0)glyphs.Draw(g,x,y+(half-Px(16))/2,Px(16),Px(16),index);
+                }
+                if(detail==DetailMode.Tags && row.Badges.Length>0){
+                    int x=left;
+                    foreach(var tag in row.Badges){
+                        if(x+Px(18)>=right)break;
+                        DrawTag(tag,x);x+=Px(18);
+                        int end=Math.Min(x+Measure(tag.Label,Font)+Px(2),right);
+                        Write(tag.Label,x,y,end,half,secondary);x=end+Px(7);
+                    }
+                }else{
                 string description=detail switch{
                     DetailMode.Contacts => string.Join("   ·   ",new[]{row.Phone,row.City}.Where(s=>s.Length>0)),
                     DetailMode.Email => row.Email,
                     DetailMode.Address => row.Address,
+                    DetailMode.Tags => "—",
                     _ => row.Added+"   →   "+row.Modified
                 };
                 if(description.Length==0&&detail==DetailMode.Contacts)description=row.Email;
@@ -179,7 +207,13 @@ internal sealed class DirectoryTree : TreeView
                     Write("არქივი",right-Px(55),area.Top+half,right,half,ink,false,true);
                     right-=Px(61);
                 }
-                Write(description.Length==0?"—":description,left,area.Top+half-Px(1),right,half,secondary);
+                if(detail==DetailMode.Contacts && row.Badges.Length>0){
+                    int room=Math.Max(0,(right-left-Measure(description,Font)-Px(4))/Px(18));
+                    int visible=Math.Min(Math.Min(room,row.Badges.Length),3);
+                    for(int k=visible-1;k>=0;k--){right-=Px(18);DrawTag(row.Badges[k],right);}
+                }
+                Write(description.Length==0?"—":description,left,y,right,half,secondary);
+                }
             }
         }
         if(highlight&&Focused)ControlPaint.DrawFocusRectangle(g,area,ink,bg);

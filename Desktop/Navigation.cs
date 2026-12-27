@@ -44,6 +44,8 @@ internal sealed partial class DirectoryForm
             var all=db.Clients.Records.OrderBy(x=>x.Name).ToList();
             var byId=all.ToDictionary(c=>c.Id);
             var formatted=new Dictionary<string,string>();
+            var tags=db.Categories.Records.ToDictionary(x=>x.Id);
+            tree.SetTags(tags);
             var visible=all.Where(c=>Matches(c,term,digits)).ToList();
             var matching=visible.Select(c=>c.Id).ToHashSet();
             // An edit can invalidate the current search. Keep the edited client on screen.
@@ -71,6 +73,8 @@ internal sealed partial class DirectoryForm
                 if(phone!=null&&!formatted.ContainsKey(phone))formatted.Add(phone,PhoneText(phone));
                 var node=new ClientNode(c,phone==null?"":formatted[phone],address?.City??c.City??"",
                     c.Emails.Find(x=>x.IsPrimary)?.Value??"",address?.Value??"");
+                node.Badges=c.CategoryIds.Where(tags.ContainsKey).Select(id=>tags[id]).ToArray();
+                if(node.Badges.Length>0)node.ToolTipText+=Environment.NewLine+string.Join(", ",node.Badges.Select(b=>b.Label));
                 if(!related&&matching.Contains(c.Id)){
                     firstMatch??=node;
                     if(current==c&&(focus==null||selectedGroup==parentNode?.Name))focus=node;
@@ -87,7 +91,7 @@ internal sealed partial class DirectoryForm
                     (c.ParentId is Guid p?nodes[p].Nodes:tree.Nodes).Add(nodes[c.Id]);
             }
             else {
-                var categoriesById=db.Categories.Records.ToDictionary(x=>x.Id);
+                var categoriesById=tags;
                 foreach(var c in visible){
                     switch(view){
                         case 1:
@@ -177,6 +181,7 @@ internal sealed partial class DirectoryForm
         var color=new Button{Height=29,BackColor=category==null?Color.SteelBlue:Art.ColorOf(category)};
         void Swatch(){
             var c=color.BackColor;
+            dialog.PreviewTag(c);
             color.ForeColor=(299*c.R+587*c.G+114*c.B)>140000?Color.Black:Color.White;
             color.Text=$"{c.R}, {c.G}, {c.B}     •     ფერის არჩევა…";
         }

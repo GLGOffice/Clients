@@ -30,17 +30,28 @@ internal sealed partial class DirectoryForm
         Command(view,"იერარქიაში ჩვენება","group",Keys.Control|Keys.H,Locate);
         Command(view,"განახლება","arrow_refresh",Keys.F5,Reload);
         var bar=Bar();
-        bar.Padding=new Padding(4,4,4,5);
-        bar.ItemAdded+=(_,e)=>{if(e.Item is ToolStripButton b)b.Padding=new Padding(5,2,5,2);};
-        Tool(bar,"გახსნა","folder",Open);
-        saveButton=Tool(bar,"შენახვა","disk",Save);
+        bar.GripStyle=ToolStripGripStyle.Hidden;
+        bar.Padding=new Padding(6,2,6,2);
+        bar.ImageScalingSize=new Size(32,32);
+        ToolStripButton Large(string title,string icon,string shortcut,Action action){
+            var b=new ToolStripButton(title,Art.Large(icon),(_,_)=>Run(action)){
+                TextImageRelation=TextImageRelation.ImageAboveText,TextAlign=ContentAlignment.BottomCenter,
+                ImageAlign=ContentAlignment.MiddleCenter,AccessibleName=title,Padding=new Padding(7,2,7,1),
+                Margin=new Padding(1,1,1,1),ToolTipText=title+(shortcut==""?"":"  ("+shortcut+")")
+            };
+            bar.Items.Add(b);return b;
+        }
+        Large("გახსნა","folder","Ctrl+O",Open);
+        saveButton=Large("შენახვა","disk","Ctrl+S",Save);
         bar.Items.Add(new ToolStripSeparator());
-        Tool(bar,"ახალი კლიენტი","user_add",()=>Add(null));
-        childButton=Tool(bar,"ქვეკლიენტი","add",Child);
+        Large("ახალი კლიენტი","user_add","Ctrl+N",()=>Add(null));
+        childButton=Large("ქვეკლიენტი","group_add","Ctrl+Shift+N",Child);
+        Large("კატეგორია","tag_red","",()=>EditCategory(null));
         bar.Items.Add(new ToolStripSeparator());
-        Tool(bar,"კატეგორია","tag",()=>EditCategory(null));
-        Tool(bar,"განახლება","arrow_refresh",Reload);
-        discardDraft=Tool(bar,"ახლის გაუქმება","delete",CancelDraft);
+        Large("ძებნა","magnifier","Ctrl+F",()=>{search.Focus();search.SelectAll();});
+        Large("იერარქია","group","Ctrl+H",Locate);
+        Large("განახლება","arrow_refresh","F5",Reload);
+        discardDraft=Large("ახლის გაუქმება","delete","",CancelDraft);
         discardDraft.Alignment=ToolStripItemAlignment.Right;
         file.DropDownOpening+=(_,_)=>file.DropDownItems[1].Enabled=dirty;
         client.DropDownOpening+=(_,_)=>client.DropDownItems[1].Enabled=current!=null;
@@ -71,7 +82,7 @@ internal sealed partial class DirectoryForm
         panel.Controls.Add(box);
         var (heading,_)=Band.Caption("კლიენტები","group");
         var find=new Panel{Dock=DockStyle.Top,Height=38,Padding=new Padding(7,7,7,5)};
-        var clear=new Button{Dock=DockStyle.Right,Width=26,Text="×",AccessibleName="ძებნის გასუფთავება",UseVisualStyleBackColor=true};
+        var clear=new RaisedButton{Dock=DockStyle.Right,Width=26,Text="×",AccessibleName="ძებნის გასუფთავება",UseVisualStyleBackColor=true};
         clear.Click+=(_,_)=>{search.Clear();search.Focus();};
         var lens=new PictureBox{Image=Art.Icon("magnifier"),Width=25,Dock=DockStyle.Left,SizeMode=PictureBoxSizeMode.CenterImage};
         search.Dock=DockStyle.Fill;
@@ -88,9 +99,9 @@ internal sealed partial class DirectoryForm
         Tool(nav,"გაშლა","arrow_down",()=>tree.ExpandAll());
         Tool(nav,"აკეცვა","arrow_up",()=>tree.CollapseAll());
         var options=new ToolStripDropDownButton("დეტალები",Art.Icon("application_view_list")){AccessibleName="დეტალების ჩვენება"};
-        foreach(var name in new[]{"ტელეფონი და ქალაქი","ელფოსტა","მისამართი","თარიღები","კომპაქტური"}){
+        foreach(var name in new[]{"ტელეფონი და ქალაქი","ელფოსტა","მისამართი","თარიღები","კომპაქტური","კატეგორიები"}){
             var kind=(DetailMode)options.DropDownItems.Count;
-            var item=new ToolStripMenuItem(name,Art.Icon(new[]{"telephone","email","map","pencil","group"}[(int)kind])){
+            var item=new ToolStripMenuItem(name,Art.Icon(new[]{"telephone","email","map","calendar","group","tag_red"}[(int)kind])){
                 Checked=kind==tree.Detail
             };
             item.Click+=(_,_)=>{
@@ -126,8 +137,12 @@ internal sealed partial class DirectoryForm
         var (caption,text)=Band.Caption("","building");
         recordTitle=text;
         identity.ParentRequested+=Reveal;
-        caption.Controls.Add(editIdentity);
-        editIdentity.Dock=DockStyle.Right;editIdentity.BringToFront();recordTitle.BringToFront();
+        identity.CategoriesRequested+=ChooseTags;
+        identity.TaxId.Click+=(_,_)=>{EditIdentity(true);vat.Focus();vat.SelectAll();};
+        identity.Trader.Click+=(_,_)=>{EditIdentity(true);trade.Focus();trade.SelectAll();};
+        identity.Payer.Click+=(_,_)=>{EditIdentity(true);tax.Focus();tax.DroppedDown=true;};
+        caption.Controls.AddRange([recordState,new Panel{Dock=DockStyle.Right,Width=6,BackColor=Color.Transparent},editIdentity]);
+        editIdentity.Dock=DockStyle.Right;recordTitle.BringToFront();
         editIdentity.Click+=(_,_)=>EditIdentity(!identityEditor.Visible);
         recordTitle.DoubleClick+=(_,_)=>EditIdentity(true);
         var top=identityEditor;
@@ -175,11 +190,7 @@ internal sealed partial class DirectoryForm
     }
 
     void AddCategory(Category cat,bool check){
-        using var swatch=new Bitmap(16,16);
-        using(var g=Graphics.FromImage(swatch)){
-            using var fill=new SolidBrush(Art.ColorOf(cat));
-            g.FillRectangle(fill,2,2,12,12);g.DrawRectangle(SystemPens.ControlDarkDark,2,2,12,12);
-        }
+        using var swatch=TagArt.Paint(Art.ColorOf(cat));
         var images=categories.SmallImageList!.Images;
         _=categories.SmallImageList!.Handle;images.Add(swatch);
         categories.Items.Add(new ListViewItem(cat.Label,images.Count-1){Tag=cat,Checked=check});

@@ -7,6 +7,14 @@ internal sealed class EntryDialog : Form
         ForeColor=Office.Contrast?SystemColors.WindowText:Color.DarkRed,Visible=false,
         TextAlign=ContentAlignment.MiddleLeft,AccessibleName="შეცდომა"
     };
+    readonly PictureBox badge=new(){Dock=DockStyle.Left,Width=44,SizeMode=PictureBoxSizeMode.CenterImage,BackColor=Color.Transparent};
+    internal void PreviewTag(Color c){
+        badge.Image?.Dispose();badge.Image=TagArt.Paint(c,32);
+    }
+    protected override void Dispose(bool disposing){
+        if(disposing)badge.Image?.Dispose();
+        base.Dispose(disposing);
+    }
     readonly int width;
     int height=56+52+20;
     internal EntryDialog(string title,string icon,string subtitle,bool wide=false)
@@ -20,7 +28,7 @@ internal sealed class EntryDialog : Form
         table.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,112));
         table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));
         var banner=new Band{Dock=DockStyle.Top,Height=56,Padding=new Padding(13,3,10,3)};
-        var badge=new PictureBox{Image=Art.Large(icon),Dock=DockStyle.Left,Width=44,SizeMode=PictureBoxSizeMode.CenterImage,BackColor=Color.Transparent};
+        badge.Image=Art.Large(icon);
         var heading=new Label{Text=title,AutoEllipsis=true,TextAlign=ContentAlignment.MiddleLeft,
             Font=Office.Heading,Dock=DockStyle.Top,Height=28,BackColor=Color.Transparent,UseMnemonic=false};
         var subhead=new Label{Text=subtitle,AutoEllipsis=true,TextAlign=ContentAlignment.MiddleLeft,
@@ -123,7 +131,7 @@ internal sealed class DecisionDialog:Form
             BorderStyle=BorderStyle.None,BackColor=Office.Paper,ForeColor=Office.Subtle,AccessibleName=heading,Location=new Point(65,42),Size=new Size(424,boxHeight)};
         ClientSize=new(510,42+boxHeight+14+buttons.Height);
         Button Choice(string text,DialogResult answer){
-            var button=new Button{Text=text,DialogResult=answer,Height=30,Width=136,UseVisualStyleBackColor=true,ForeColor=SystemColors.ControlText};
+            var button=new RaisedButton{Text=text,DialogResult=answer,Height=30,Width=136,UseVisualStyleBackColor=true,ForeColor=SystemColors.ControlText};
             buttons.Controls.Add(button);return button;
         }
         var cancel=Choice("გაუქმება",DialogResult.Cancel);

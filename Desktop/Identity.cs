@@ -6,6 +6,28 @@ internal sealed partial class DirectoryForm
     readonly Button editIdentity=Office.Button("შეცვლა","pencil",116);
     readonly IdentityStrip identity=new();
     Label recordTitle=null!;
+    readonly RecordState recordState=new();
+    readonly HashSet<Guid> pendingClients=[];
+    void ChooseTags(Control origin){
+        if(current is not {} client)return;
+        var menu=new ContextMenuStrip{ShowCheckMargin=true,ShowImageMargin=true,Font=Office.Body,Renderer=Office.Renderer};
+        foreach(var category in db.Categories.Records.OrderBy(x=>x.Label)){
+            var tag=new ToolStripMenuItem(category.Label.Replace("&","&&"),TagArt.Paint(Art.ColorOf(category))){
+                Checked=client.CategoryIds.Contains(category.Id),AccessibleName=category.Label
+            };
+            tag.Click+=(_,_)=>{
+                if(current!=client)return;
+                if(!client.CategoryIds.Remove(category.Id))client.CategoryIds.Add(category.Id);
+                Touch();SelectEntity(client);Rebuild();
+            };
+            menu.Items.Add(tag);
+        }
+        if(menu.Items.Count>0)menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add("ახალი კატეგორია…",Art.Icon("add"),(_,_)=>Run(()=>EditCategory(null)));
+        menu.Closed+=(_,_)=>BeginInvoke(new Action(menu.Dispose));
+        menu.Show(origin,0,origin.Height);
+    }
+
 
     void Caption()
     {
@@ -13,9 +35,14 @@ internal sealed partial class DirectoryForm
         recordTitle.Text=current switch{
             null=>"",
             { Name.Length:0 }=>"ახალი კლიენტი",
-            { Archived:true }=>current.Name+"  ·  არქივი",
+
             _=>current.Name
         };
+        if(current==null)return;
+        if(drafts.Contains(current.Id))recordState.Display("ახალი",Luna.Blue);
+        else if(current.Archived)recordState.Display("არქივი",Luna.Slate);
+        else if(pendingClients.Contains(current.Id))recordState.Display("შეცვლილი",Luna.Amber);
+        else recordState.Display("აქტიური",Luna.Green);
     }
 
     void EditIdentity(bool editing,bool focus=true)
@@ -37,64 +64,100 @@ internal sealed partial class DirectoryForm
     }
 }
 
-// Static identity details use native labels so keyboard and accessibility tools
-// can still read the fields while the record is in browse mode.
+// Native button roles keep all the value and category commands keyboard accessible.
 internal sealed class IdentityStrip : Panel
 {
-    readonly Label taxId=Field(), trader=Field(), payer=Field();
+    internal readonly RaisedButton TaxId=Field(),Trader=Field(),Payer=Field();
     readonly FlowLayoutPanel tags=new(){
         Dock=DockStyle.Fill,WrapContents=false,AutoScroll=true,Margin=Padding.Empty
     };
-    readonly ToolTip tips=new();
     internal event Action<Client>? ParentRequested;
-    static Label Field()=>new(){AutoEllipsis=true,UseMnemonic=false,Dock=DockStyle.Fill,
-        Font=Office.Bold,ForeColor=Office.Ink,TextAlign=ContentAlignment.MiddleLeft};
+    internal event Action<Control>? CategoriesRequested;
+    static RaisedButton Field()=>new(){Quiet=true,UseMnemonic=false,Dock=DockStyle.Fill,Margin=new Padding(0),
+        Font=Office.Bold,ForeColor=Office.Ink,BackColor=Office.Paper,TextAlign=ContentAlignment.MiddleLeft};
 
     internal IdentityStrip()
     {
-        Dock=DockStyle.Top;Height=91;BackColor=Office.Paper;
-        Padding=new Padding(11,5,9,3);
-        var badge=new PictureBox{Image=Art.Large("building"),Width=47,Dock=DockStyle.Left,SizeMode=PictureBoxSizeMode.CenterImage};
+        Dock=DockStyle.Top;Height=89;BackColor=Office.Paper;
+        Padding=new Padding(9,2,6,1);
         var body=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=3,RowCount=3};
         foreach(int percent in new[]{25,35,40})body.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,percent));
-        foreach(int h in new[]{21,24})body.RowStyles.Add(new RowStyle(SizeType.Absolute,h));
+        foreach(int h in new[]{20,26})body.RowStyles.Add(new RowStyle(SizeType.Absolute,h));
         body.RowStyles.Add(new RowStyle(SizeType.Percent,100));
         string[] titles=["ს/კ","ბრენდი","გადასახადის გადამხდელი"];
-        Label[] values=[taxId,trader,payer];
+        RaisedButton[] values=[TaxId,Trader,Payer];
         for(int i=0;i<3;i++){
             var label=new Label{Text=titles[i],Font=Office.Toolbar,ForeColor=Office.Subtle,AutoEllipsis=true,
-                TextAlign=ContentAlignment.BottomLeft,Dock=DockStyle.Fill};
-            values[i].AccessibleName=titles[i];
+                TextAlign=ContentAlignment.BottomLeft,Dock=DockStyle.Fill,Margin=Padding.Empty};
+            values[i].AccessibleDescription=titles[i]+" • შეცვლა";
             body.Controls.Add(label,i,0);body.Controls.Add(values[i],i,1);
         }
         body.Controls.Add(tags,0,2);body.SetColumnSpan(tags,3);
-        Controls.AddRange([body,badge]);
+        Controls.Add(body);
     }
-
     internal void Bind(Client c,DirectoryStore db)
     {
-        taxId.Text=c.TaxId??"—";trader.Text=c.TradeName??"—";
-        payer.Text=c.IsTaxPayer switch{true=>"დიახ",false=>"არა",_=>"უცნობია"};
-        tips.SetToolTip(trader,trader.Text);
+        TaxId.Text=c.TaxId??"—";Trader.Text=c.TradeName??"—";
+        Payer.Text=c.IsTaxPayer switch{true=>"დიახ",false=>"არა",_=>"უცნობია"};
+        Payer.ShowDot=true;
+        Payer.Tint=c.IsTaxPayer switch{true=>Luna.Green,false=>Luna.Red,_=>Luna.Slate};
+        Payer.Invalidate();
+        foreach(var button in new[]{TaxId,Trader,Payer})button.AccessibleName=button.AccessibleDescription+"  "+button.Text;
         tags.AutoScrollPosition=Point.Empty;
         tags.SuspendLayout();
         try{
-            while(tags.Controls.Count>0)tags.Controls[0].Dispose();
+            while(tags.Controls.Count>0){
+                if(tags.Controls[0] is Button old)old.Image?.Dispose();
+                tags.Controls[0].Dispose();
+            }
+            void TagButton(string text,Color? color,Image image){
+                int width=Math.Min(LogicalToDeviceUnits(218),TextRenderer.MeasureText(text,Office.Toolbar).Width+LogicalToDeviceUnits(37));
+                var tag=new RaisedButton{Text=text,Tint=color,Image=image,Width=width,Height=LogicalToDeviceUnits(24),
+                    Font=Office.Toolbar,AccessibleName="კატეგორიები • "+text,Margin=new Padding(2,2,3,0),
+                    TextImageRelation=TextImageRelation.ImageBeforeText};
+                tag.Click+=(_,_)=>CategoriesRequested?.Invoke(tag);
+                tags.Controls.Add(tag);
+            }
             foreach(var category in db.Categories.Records.Where(x=>c.CategoryIds.Contains(x.Id)).OrderBy(x=>x.Label)){
                 var color=Art.ColorOf(category);
-                tags.Controls.Add(new Panel{BackColor=color,Size=new Size(11,11),BorderStyle=BorderStyle.FixedSingle,Margin=new Padding(4,6,1,0)});
-                tags.Controls.Add(new Label{Text=category.Label,AutoSize=true,UseMnemonic=false,ForeColor=Office.Ink,Margin=new Padding(1,1,11,0)});
+                TagButton(category.Label,color,TagArt.Paint(color));
             }
-            if(c.ParentId is Guid id && db.Clients.Records.Find(x=>x.Id==id) is Client parent)
-            {
+            if(tags.Controls.Count==0)TagButton("კატეგორიის არჩევა",null,Art.Icon("tag_red"));
+            if(c.ParentId is Guid id && db.Clients.Records.Find(x=>x.Id==id) is Client parent){
                 var link=new LinkLabel{Text="მშობელი  ·  "+parent.Name,UseMnemonic=false,AutoSize=true,
                     LinkColor=Office.Contrast?SystemColors.HotTrack:Color.FromArgb(24,82,145),
-                    LinkBehavior=LinkBehavior.HoverUnderline,Margin=new Padding(4,1,5,0),AccessibleName="მშობელი  "+parent.Name};
+                    LinkBehavior=LinkBehavior.AlwaysUnderline,Margin=new Padding(6,5,5,0),AccessibleName="მშობელი  "+parent.Name};
                 link.LinkClicked+=(_,_)=>ParentRequested?.Invoke(parent);
                 tags.Controls.Add(link);
             }
-            if(tags.Controls.Count==0)tags.Controls.Add(new Label{Text="კატეგორია არ არის მითითებული",AutoSize=true,ForeColor=Office.Subtle,Margin=new Padding(3,1,0,0)});
         }finally{tags.ResumeLayout();}
     }
-    protected override void Dispose(bool disposing){if(disposing)tips.Dispose();base.Dispose(disposing);}
+}
+
+// A textual status has the same meaning without the colored lamp.
+internal sealed class RecordState : Label
+{
+    Color lamp;
+    internal RecordState(){
+        TextAlign=ContentAlignment.MiddleCenter;Font=Office.Toolbar;UseMnemonic=false;
+        Width=100;Dock=DockStyle.Right;AccessibleRole=AccessibleRole.StaticText;
+        BackColor=Office.Paper;ForeColor=Office.Ink;
+    }
+    internal void Display(string text,Color color){
+        if(lamp==color&&Text==text)return;
+        lamp=color;Text=AccessibleName=text;
+        Width=TextRenderer.MeasureText(text,Font).Width+LogicalToDeviceUnits(34);
+        Invalidate();
+    }
+    protected override void OnPaint(PaintEventArgs e){
+        if(Office.Contrast){base.OnPaint(e);return;}
+        var g=e.Graphics;
+        var r=ClientRectangle;
+        Luna.Shine(g,r,Color.White,Luna.Mix(Color.White,lamp,12),Luna.Mix(Color.White,lamp,25),Luna.Mix(Color.White,lamp,8));
+        Luna.Rim(g,r,Luna.Mix(lamp,Color.Black,24));
+        int size=LogicalToDeviceUnits(10);
+        Luna.Dot(g,new Rectangle(LogicalToDeviceUnits(8),(Height-size)/2,size,size),lamp);
+        r.X+=LogicalToDeviceUnits(20);r.Width-=LogicalToDeviceUnits(24);
+        TextRenderer.DrawText(g,Text,Font,r,Office.Ink,TextFormatFlags.VerticalCenter|TextFormatFlags.HorizontalCenter|TextFormatFlags.SingleLine);
+    }
 }

@@ -13,7 +13,7 @@ internal sealed partial class DirectoryForm
     };
     readonly Panel empty = new(){Dock=DockStyle.Fill,BackColor=Office.Paper,BorderStyle=BorderStyle.FixedSingle};
     readonly Label hint = new(){Height=58,ForeColor=Office.Subtle,TextAlign=ContentAlignment.MiddleCenter};
-    readonly Button start = new(){Width=210,Height=34,TextImageRelation=TextImageRelation.ImageBeforeText};
+    readonly Button start = new RaisedButton{Width=210,Height=34,TextImageRelation=TextImageRelation.ImageBeforeText};
     ToolStripButton openMember=null!,editGroup=null!;
 
     void BuildPages(Control panel)
