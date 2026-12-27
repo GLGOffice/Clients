@@ -33,17 +33,20 @@ internal sealed class FieldEditor : Panel
         Height=Input.PreferredHeight+Padding.Vertical+2+(error==""?0:problem.Height);
         if(Parent!=null && Bottom>Parent.ClientSize.Height)Top=Math.Max(0,Parent.ClientSize.Height-Height);
         Input.AccessibleDescription=error==""?"Enter • გამოყენება   Esc • გაუქმება":error;
-        if(error!="")Input.Focus();
+        if(error!="")AccessibilityNotifyClients(AccessibleEvents.Alert,-1);
     }
     internal void Start(InlineField field,Rectangle rect)
     {
         Input.AccessibleName=field.Title;
         Input.Text=field.Original;
         Message("");
-        Width=Math.Min(Parent!.ClientSize.Width,Math.Max(LogicalToDeviceUnits(258),rect.Width+LogicalToDeviceUnits(58)));
-        Left=Math.Clamp(rect.Left-2,0,Parent.ClientSize.Width-Width);
-        Top=Math.Clamp(rect.Top+(rect.Height-Height)/2,0,Math.Max(0,Parent.ClientSize.Height-Height));
+        MoveTo(rect);
         BringToFront();Show();Input.Focus();Input.SelectAll();
+    }
+    internal void MoveTo(Rectangle rect){
+        Width=Math.Min(Parent!.ClientSize.Width,Math.Max(LogicalToDeviceUnits(162),rect.Width));
+        Left=Math.Clamp(rect.Left-2,0,Parent.ClientSize.Width-Width);
+        Top=Math.Clamp(rect.Top+(rect.Height-Input.PreferredHeight-Padding.Vertical-2)/2,0,Math.Max(0,Parent.ClientSize.Height-Height));
     }
 }
 
@@ -59,6 +62,12 @@ internal sealed partial class DirectoryForm
     {
         editor.Controls.Add(inline);
         inline.Finish+=save=>FinishField(save);
+        // Follow the native cell during splitter and column resizes.
+        editor.SizeChanged+=(_,_)=>Reposition();
+        foreach(var list in lists.Prepend(summary)){
+            list.ColumnWidthChanged+=(_,_)=>Reposition();
+            list.SizeChanged+=(_,_)=>Reposition();
+        }
         // Keep the original value when validation fails, including on navigation.
         inline.Validating+=(_,e)=>{if(editingField!=null)e.Cancel=!FinishField(true,false);};
         tree.BeforeSelect+=(_,e)=>{if(!loading&&editingField!=null)e.Cancel=!FinishField(true,false);};
@@ -88,6 +97,16 @@ internal sealed partial class DirectoryForm
             menu.Show(identity.Payer,0,identity.Payer.Height);
         };
         foreach(var list in lists.Prepend(summary)){
+            list.MouseMove+=(_,e)=>{
+                var hit=list.HitTest(e.Location);
+                bool canEdit=false;
+                if(current!=null&&hit.Item!=null&&hit.SubItem!=null){
+                    int col=hit.Item.SubItems.IndexOf(hit.SubItem)-(list==summary?1:0);
+                    object? row=list==summary?(hit.Item.Tag as ListViewItem)?.Tag:hit.Item.Tag;
+                    canEdit=col>=0&&row!=null&&InlineField.CanEdit(row,col);
+                }
+                list.Cursor=canEdit?Cursors.IBeam:Cursors.Default;
+            };
             list.MouseDoubleClick+=(_,e)=>{
                 var hit=list.HitTest(e.Location);
                 if(e.Button!=MouseButtons.Left||hit.Item==null||hit.SubItem==null)return;
@@ -106,6 +125,28 @@ internal sealed partial class DirectoryForm
         }
     }
 
+    int editingColumn;
+    void Reposition(){
+        if(editingField==null||editingOrigin is not {} origin||!inline.Visible)return;
+        Rectangle rect=origin.ClientRectangle;
+        if(origin is ListView list){
+            if(list.SelectedItems.Count!=1)return;
+            var row=list.SelectedItems[0];
+            if(row.SubItems.Count<=editingColumn)return;
+            rect=Cell(list,row,editingColumn);
+        }
+        inline.MoveTo(editor.RectangleToClient(origin.RectangleToScreen(rect)));
+    }
+
+    Rectangle Cell(ListView list,ListViewItem row,int col){
+        var rect=row.SubItems[col].Bounds;
+        if(col==0){
+            rect.X+=LogicalToDeviceUnits(19);
+            rect.Width=list.Columns[0].Width-LogicalToDeviceUnits(19);
+        }
+        return rect;
+    }
+
     bool StartRow(ListView list,int? column=null)
     {
         if(current==null||list.SelectedItems.Count==0)return false;
@@ -119,12 +160,8 @@ internal sealed partial class DirectoryForm
         if(field==null)return false;
         row.EnsureVisible();
         int cell=part+offset;
-        var rect=row.SubItems[cell].Bounds;
-        if(cell==0){
-            rect.X+=LogicalToDeviceUnits(19);
-            rect.Width=list.Columns[0].Width-LogicalToDeviceUnits(19);
-        }
-        StartField(list,field,rect,target);
+        editingColumn=cell;
+        StartField(list,field,Cell(list,row,cell),target);
         return true;
     }
 
@@ -149,6 +186,7 @@ internal sealed partial class DirectoryForm
             try{field.Apply(inline.Input.Text.Trim());}
             catch(InvalidDataException ex){
                 inline.Message(ex.Message);
+                if(restore)inline.Input.Focus();
                 status.Text=ex.Message+"    •    Esc  გაუქმება";
                 return false;
             }
@@ -158,7 +196,7 @@ internal sealed partial class DirectoryForm
         if(changed){
             Touch();
             void RefreshRecord(){
-                if(IsDisposed)return;
+                if(IsDisposed||editingField!=null)return;
                 if(current==client){
                     SelectEntity(client);
                     if(origin is ListView list){

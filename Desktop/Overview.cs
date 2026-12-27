@@ -51,7 +51,7 @@ internal sealed partial class DirectoryForm
         create.DropDownItems.Add("ქვეკლიენტი",Art.Icon("user_add"),(_,_)=>Run(()=>{
             if(current!=null)Add(current.Id);
         }));
-        editSummary=Tool(tools,"შეცვლა","pencil",()=>StartRow(summary));
+        editSummary=Tool(tools,"შეცვლა (F2)","pencil",()=>StartRow(summary));
         editSummary.ToolTipText="ადგილზე შეცვლა (F2)";
         openSummary=Tool(tools,"გახსნა","folder",OpenSummary);
         copySummary=Tool(tools,"კოპირება","page_copy",()=>{

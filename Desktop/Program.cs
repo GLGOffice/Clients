@@ -81,6 +81,7 @@ internal sealed partial class DirectoryForm : Form
     }
     internal DirectoryForm()
     {
+        AutoScaleDimensions=new SizeF(96,96);
         Text="GLGOffice  —  კლიენტები";Font=Office.Body;Icon=Office.AppIcon;BackColor=Office.PanelColor;AutoScaleMode=AutoScaleMode.Dpi;
         ClientSize=new(1180,732);MinimumSize=new(974,554);StartPosition=FormStartPosition.CenterScreen;
         var split=new SplitContainer{Dock=DockStyle.Fill,Width=1180,SplitterDistance=352,Panel1MinSize=275,Panel2MinSize=656,FixedPanel=FixedPanel.Panel1,SplitterWidth=5};
@@ -225,6 +226,7 @@ internal sealed partial class DirectoryForm : Form
             return true;
         }
         if(key==Keys.F6){
+            if(!FinishField(true))return true;
             if(tree.ContainsFocus||search.ContainsFocus||mode.ContainsFocus||level.ContainsFocus){
                 if(editor.Visible){if(identityEditor.Visible)legal.Focus();else tabs.Focus();}
                 else if(overview.Visible)members.Focus();

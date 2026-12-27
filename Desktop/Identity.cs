@@ -8,9 +8,10 @@ internal sealed partial class DirectoryForm
     Label recordTitle=null!;
     readonly RecordState recordState=new();
     readonly HashSet<Guid> pendingClients=[];
+    ContextMenuStrip? categoryMenu;
     void ChooseTags(Control origin){
-        if(current is not {} client)return;
-        var menu=new ContextMenuStrip{ShowCheckMargin=true,ShowImageMargin=true,Font=Office.Body,Renderer=Office.Renderer};
+        if(current is not {} client||!FinishField(true))return;
+        var menu=categoryMenu=new ContextMenuStrip{ShowCheckMargin=true,ShowImageMargin=true,Font=Office.Body,Renderer=Office.Renderer};
         foreach(var category in db.Categories.Records.OrderBy(x=>x.Label)){
             var tag=new ToolStripMenuItem(category.Label.Replace("&","&&"),TagArt.Paint(Art.ColorOf(category))){
                 Checked=client.CategoryIds.Contains(category.Id),AccessibleName=category.Label
@@ -24,7 +25,10 @@ internal sealed partial class DirectoryForm
         }
         if(menu.Items.Count>0)menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("ახალი კატეგორია…",Art.Icon("add"),(_,_)=>Run(()=>EditCategory(null)));
-        menu.Closed+=(_,_)=>BeginInvoke(new Action(menu.Dispose));
+        menu.Closed+=(_,_)=>{
+            categoryMenu=null;
+            BeginInvoke(new Action(menu.Dispose));
+        };
         menu.Show(origin,0,origin.Height);
     }
 
@@ -69,8 +73,10 @@ internal sealed class IdentityStrip : Panel
 {
     internal readonly RaisedButton TaxId=Field(),Trader=Field(),Payer=Field();
     readonly FlowLayoutPanel tags=new(){
-        Dock=DockStyle.Fill,WrapContents=false,AutoScroll=true,Margin=Padding.Empty
+        Dock=DockStyle.Fill,WrapContents=false,AutoScroll=false,Margin=Padding.Empty
     };
+    readonly RaisedButton more=new(){AccessibleName="ყველა კატეგორია",Font=Office.Toolbar,Margin=new Padding(2,2,3,0)};
+    internal int OverflowCount {get;private set;}
     internal event Action<Client>? ParentRequested;
     internal event Action<Control>? CategoriesRequested;
     static RaisedButton Field()=>new(){Quiet=true,UseMnemonic=false,Dock=DockStyle.Fill,Margin=new Padding(0),
@@ -94,6 +100,31 @@ internal sealed class IdentityStrip : Panel
         }
         body.Controls.Add(tags,0,2);body.SetColumnSpan(tags,3);
         Controls.Add(body);
+        tags.SizeChanged+=(_,_)=>FitTags();
+        more.Click+=(_,_)=>CategoriesRequested?.Invoke(more);
+    }
+    void FitTags(){
+        if(tags.Controls.Count==0||!tags.Controls.Contains(more))return;
+        var buttons=tags.Controls.OfType<RaisedButton>().Where(x=>x!=more).ToArray();
+        int width=tags.ClientSize.Width-LogicalToDeviceUnits(5);
+        var link=tags.Controls.OfType<LinkLabel>().FirstOrDefault();
+        int linkWidth=link==null?0:Math.Min(link.PreferredWidth+link.Margin.Horizontal,width/2);
+        width-=linkWidth;
+        int room=width;
+        if(buttons.Sum(x=>x.Width+x.Margin.Horizontal)>width)room-=more.Width+more.Margin.Horizontal;
+        OverflowCount=0;
+        foreach(var button in buttons){
+            room-=button.Width+button.Margin.Horizontal;
+            button.Visible=room>=0;
+            if(room<0)OverflowCount++;
+        }
+        more.Visible=OverflowCount>0;
+        more.Text="+"+OverflowCount;
+        more.AccessibleName="სხვა კატეგორიები  "+OverflowCount;
+        if(link!=null){
+            link.AutoEllipsis=true;
+            link.Width=Math.Max(1,linkWidth-link.Margin.Horizontal);
+        }
     }
     internal void Bind(Client c,DirectoryStore db)
     {
@@ -103,7 +134,7 @@ internal sealed class IdentityStrip : Panel
         Payer.Tint=c.IsTaxPayer switch{true=>Luna.Green,false=>Luna.Red,_=>Luna.Slate};
         Payer.Invalidate();
         foreach(var button in new[]{TaxId,Trader,Payer})button.AccessibleName=button.AccessibleDescription+"  "+button.Text;
-        tags.AutoScrollPosition=Point.Empty;
+        tags.Controls.Remove(more);
         tags.SuspendLayout();
         try{
             while(tags.Controls.Count>0){
@@ -123,14 +154,17 @@ internal sealed class IdentityStrip : Panel
                 TagButton(category.Label,color,TagArt.Paint(color));
             }
             if(tags.Controls.Count==0)TagButton("კატეგორიის არჩევა",null,Art.Icon("tag_red"));
+            more.Size=new Size(LogicalToDeviceUnits(56),LogicalToDeviceUnits(24));
+            tags.Controls.Add(more);
             if(c.ParentId is Guid id && db.Clients.Records.Find(x=>x.Id==id) is Client parent){
-                var link=new LinkLabel{Text="მშობელი  ·  "+parent.Name,UseMnemonic=false,AutoSize=true,
+                var link=new LinkLabel{Text="მშობელი  ·  "+parent.Name,UseMnemonic=false,Height=LogicalToDeviceUnits(21),
                     LinkColor=Office.Contrast?SystemColors.HotTrack:Color.FromArgb(24,82,145),
                     LinkBehavior=LinkBehavior.AlwaysUnderline,Margin=new Padding(6,5,5,0),AccessibleName="მშობელი  "+parent.Name};
                 link.LinkClicked+=(_,_)=>ParentRequested?.Invoke(parent);
                 tags.Controls.Add(link);
             }
         }finally{tags.ResumeLayout();}
+        FitTags();
     }
 }
 

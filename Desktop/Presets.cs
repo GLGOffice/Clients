@@ -36,7 +36,7 @@ internal sealed partial class DirectoryForm
         var tools=Bar();tools.GripStyle=ToolStripGripStyle.Hidden;
         int Selected()=>list.SelectedIndices.Count>0?list.SelectedIndices[0]:-1;
         void Edit(){if(Selected()>=0)Change(index,Selected());}
-        Tool(tools,"დამატება","add",()=>Change(index,-1));Tool(tools,"შეცვლა","pencil",Edit);
+        Tool(tools,"დამატება","add",()=>Change(index,-1));Tool(tools,"თვისებები","application_form_edit",Edit);
         Tool(tools,"წაშლა","delete",()=>{
             int i=Selected();if(i<0||current==null)return;
             using var prompt=new DecisionDialog(name,"წაიშალოს არჩეული ჩანაწერი?",current.Name+Environment.NewLine+
@@ -70,7 +70,7 @@ internal sealed partial class DirectoryForm
         }
         refreshActions.Add(UpdateActions);
         list.SelectedIndexChanged+=(_,_)=>UpdateActions();UpdateActions();
-        var quick=Tool(tools,"F2","application_edit",()=>StartRow(list));
+        var quick=Tool(tools,"შეცვლა (F2)","pencil",()=>StartRow(list));
         quick.ToolTipText=quick.AccessibleName="ადგილზე შეცვლა (F2)";
         UpdateActions();
         list.KeyDown+=(_,e)=>{

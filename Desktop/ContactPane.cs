@@ -19,7 +19,7 @@ internal sealed class ContactPane : Panel
     internal event Action<string>? CopyText;
     internal event Action<int>? Follow;
     internal ContactPane(){
-        Dock=DockStyle.Bottom;BackColor=Office.Wash;
+        Visible=false;Dock=DockStyle.Bottom;BackColor=Office.Wash;
         fold.Alignment=ToolStripItemAlignment.Right;
         fold.Click+=(_,_)=>{collapsed=!collapsed;ArrangePane();};
         title.Items.AddRange(new ToolStripItem[]{heading,fold});
@@ -58,8 +58,8 @@ internal sealed class ContactPane : Panel
     }
     internal void Bind(Client? client,int branches)
     {
-        Visible=client!=null;
-        if(client==null)return;
+        Visible=client!=null&&(client.Phones.Count+client.Emails.Count+client.Locations.Count>0);
+        if(client==null||!Visible)return;
         Contact?[] contacts=[client.Phones.Find(x=>x.IsPrimary),client.Emails.Find(x=>x.IsPrimary),client.Locations.Find(x=>x.IsPrimary)];
         for(int i=0;i<3;i++){
             string value=contacts[i]?.Value??"";
@@ -83,7 +83,7 @@ internal sealed class ContactPane : Panel
             if(branches>0)Badge(branches+" ქვეკლიენტი",Luna.Green,0);
             else if(client.ParentId!=null)Badge("მშობელი",Luna.Blue,1);
             if(client.Links.Count>0)Badge(client.Links.Count+" კავშირი",Luna.Blue,2);
-            if(badges.Controls.Count==0&&contacts.All(c=>c==null))Badge("კონტაქტი არ არის",Luna.Amber,3);
+
         }finally{badges.ResumeLayout();}
         ArrangePane();
     }
@@ -120,7 +120,7 @@ internal sealed partial class DirectoryForm
                     break;
                 case 1:Reveal(db.Clients.Records.Find(x=>x.Id==current.ParentId));break;
                 case 2:tabs.SelectedTab=recordTabs[4];lists[4].Focus();break;
-                case 3:tabs.SelectedTab=recordTabs[0];Change(0,-1);break;
+
             }
         });
     }

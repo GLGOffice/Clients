@@ -17,6 +17,10 @@ internal sealed partial class DirectoryForm
         menu.Items.AddRange(new ToolStripItem[]{file,client,view});
         void Command(ToolStripMenuItem group,string text,string icon,Keys keys,Action run)=>
             group.DropDownItems.Add(new ToolStripMenuItem(text,Art.Icon(icon),(_,_)=>Run(run)){ShortcutKeys=keys});
+        var help=new ToolStripMenuItem("დახმარება",Art.Icon("book_open")){Alignment=ToolStripItemAlignment.Right};
+        help.DropDownItems.Add(new ToolStripMenuItem("კლავიატურის მალსახმობები",Art.Icon("application_view_list"),
+            (_,_)=>Run(ShowGuide)){ShortcutKeys=Keys.F1});
+        menu.Items.Add(help);
         void Reload(){if(folder!=null&&ConfirmPendingChanges())LoadFolder(folder);}
         void Child(){if(current!=null)Add(current.Id);}
         Command(file,"გახსნა…","folder",Keys.Control|Keys.O,Open);
@@ -66,6 +70,11 @@ internal sealed partial class DirectoryForm
         status.BorderStyle=Border3DStyle.SunkenOuter;
         foot.Items.AddRange(new ToolStripItem[]{state,status,count});
         Controls.AddRange([split,bar,menu,foot]);
+    }
+
+    void ShowGuide(){
+        using var guide=new KeyboardGuide();
+        guide.ShowDialog(this);
     }
 
     void Locate()=>Reveal(current);

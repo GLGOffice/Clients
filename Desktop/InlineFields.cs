@@ -14,8 +14,15 @@ internal sealed record InlineField(string Title,string Original,Action<string> A
             throw new InvalidDataException("ს/კ მეორდება.");
         c.TaxId=Required(text);
     });
+    internal static bool CanEdit(object target,int column)=>target switch{
+        Address or Relationship=>column==0,
+        Contact=>column is 0 or 1 or 2,
+        Fact=>column is 0 or 1,
+        _=>false
+    };
     internal static InlineField? From(Client client,object target,int column)
     {
+        if(!CanEdit(target,column))return null;
         void Unique(string text,IEnumerable<string> others){
             Required(text);
             if(others.Any(s=>s.Trim().Equals(text,StringComparison.OrdinalIgnoreCase)))

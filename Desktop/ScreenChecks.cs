@@ -28,6 +28,11 @@ internal sealed partial class DirectoryForm
                 rect.Offset(-app.Left,-app.Top);
                 field.DrawToBitmap(image,rect);
             }
+            if(screen is DirectoryForm {categoryMenu:{Visible:true} menu}){
+                var rect=menu.Bounds;rect.Offset(-screen.Left,-screen.Top);
+                Check(new Rectangle(Point.Empty,screen.Size).Contains(rect),"Menu bounds");
+                menu.DrawToBitmap(image,rect);
+            }
             image.Save("Clients"+name+".png",ImageFormat.Png);
         }
         void PageShot(int view,int page,DetailMode detail,string name){
@@ -60,6 +65,7 @@ internal sealed partial class DirectoryForm
         }
         Show();
         Capture(this,"-Start");
+        DialogShot("-Keyboard",ShowGuide);
         var initial=Size;
         Size=MinimumSize;Application.DoEvents();
         var split=Controls.OfType<SplitContainer>().Single();
@@ -130,6 +136,20 @@ internal sealed partial class DirectoryForm
             }
             Check(changed>4,"Tinted tag body");
         }
+        Check(identity.OverflowCount==0&&contactPane.Visible,"Normal tag fit and contact shortcuts");
+        var extras=Enumerable.Range(1,6).Select(n=>new Category{Id=Guid.NewGuid(),Label="ჯგუფი "+n,Color="130,61,153"}).ToArray();
+        db.Categories.Records.AddRange(extras);
+        root.CategoryIds.AddRange(extras.Select(x=>x.Id));
+        SelectEntity(root);Rebuild();
+        Check(identity.OverflowCount>0,"Tag overflow");
+        Capture(this,"-ManyTags");
+        foreach(var item in extras){db.Categories.Records.Remove(item);root.CategoryIds.Remove(item.Id);}
+        SelectEntity(root);Rebuild();
+        identity.Controls.OfType<TableLayoutPanel>().Single().Controls.OfType<FlowLayoutPanel>().Single()
+            .Controls.OfType<RaisedButton>().First(b=>b.Visible).PerformClick();
+        Check(categoryMenu?.Visible==true,"Tag assignment menu");
+        Capture(this,"-Assign");
+        categoryMenu!.Close();Application.DoEvents();
         identity.Trader.PerformClick();
         Check(inline.Visible&&inline.Input.Focused,"Inline brand focus");
         inline.Input.Text="Demo Market";Capture(this,"-InlineBrand");
@@ -197,6 +217,8 @@ internal sealed partial class DirectoryForm
         Check(ProcessCmdKey(ref msg,Keys.F2)&&inline.Visible,"F2 on overview");
         inline.Input.Text="office@";
         Check(!FinishField(true)&&inline.Visible&&root.Emails[0].Value=="office@example.org","Invalid email stays in the field");
+        tree.SelectedNode=tree.Nodes[1];
+        Check(current==root&&tree.SelectedNode?.Tag==root,"Block navigation on invalid input");
         Capture(this,"-InlineInvalid");
         inline.Input.Text="contact@example.org";
         Capture(this,"-InlineEmail");
@@ -205,6 +227,7 @@ internal sealed partial class DirectoryForm
         Check(!FinishField(true)&&root.TaxId=="000000001","Inline duplicate VAT guard");
         FinishField(false);
         Add(branch.Id);legal.Text="საბურთალოს ფილიალი";vat.Text="000000007";Rebuild();Capture(this,"-New");
+        Check(!contactPane.Visible,"Empty draft has one set of primary actions");
         Check(current?.ParentId==branch.Id&&dirty&&firstContact.Visible&&!summary.Visible,"Child creation and first contact actions");
         DialogShot("-Unsaved",()=>ConfirmPendingChanges());
         Check(!actions.Items[1].Enabled&&!actions.Items[2].Enabled,"Stale contact actions");
@@ -230,6 +253,10 @@ internal sealed partial class DirectoryForm
         identity.Trader.PerformClick();inline.Input.Text="New brand";
         Check(FinishField(true)&&root.TradeName=="New brand"&&trade.Text==root.TradeName,"Commit and rebind brand");
         Check(recordState.Text=="შეცვლილი","Change badge");
+        identity.Trader.PerformClick();inline.Input.Text="Still pending";
+        tree.Focus();Application.DoEvents();
+        Check(root.TradeName=="Still pending"&&!inline.Visible,"Valid focus change commits");
+        identity.Trader.PerformClick();inline.Input.Text="New brand";FinishField(true);
         var temp=Directory.CreateTempSubdirectory("GLGOffice-Clients-");
         try{
             folder=temp.FullName;
