@@ -17,6 +17,7 @@ internal sealed class TileMap:Panel
     internal double Lon {get;private set;}
     internal event Action? Picked;
     internal TileMap(){
+        SetStyle(ControlStyles.Selectable,true);BorderStyle=BorderStyle.Fixed3D;
         Dock=DockStyle.Fill;DoubleBuffered=true;TabStop=true;AccessibleName="რუკა • ისრები, +, −, Enter";
         BackColor=Color.FromArgb(229,237,240);
         (cx,cy)=XY(41.693,44.801);
@@ -70,8 +71,10 @@ internal sealed class TileMap:Panel
             int a=(int)(x*WorldPixels)-x0,b=(int)(y*WorldPixels)-y0;
             g.FillEllipse(Brushes.Crimson,a-7,b-7,14,14);g.DrawEllipse(Pens.White,a-7,b-7,14,14);
         }
+        if(Focused)ControlPaint.DrawFocusRectangle(g,ClientRectangle);
         if(failed)TextRenderer.DrawText(g,"რუკის ნაწილი მიუწვდომელია",Font,new Point(5,5),Color.DarkRed,Color.White);
     }
+    internal bool IsReady=>queued.Count>0&&(failed||queued.Count==images.Count);
     async void LoadTile(string key){
         var token=lifetime.Token;
         try{

@@ -12,23 +12,19 @@ internal sealed class AddressFields
         text=value;
         var map=new Button{Text="რუკა და მისამართის ძებნა",Image=Art.Icon("map"),TextImageRelation=TextImageRelation.ImageBeforeText};
         dlg.Row("OpenStreetMap",map);
-        country=dlg.Field("ქვეყანა",a?.Country);
-        region=dlg.Field("რეგიონი",a?.Region);
-        city=dlg.Field("ქალაქი",a?.City);
-        district=dlg.Field("რაიონი",a?.District);
+        (country,region)=dlg.Pair("ქვეყანა",a?.Country,"რეგიონი",a?.Region);
+        (city,district)=dlg.Pair("ქალაქი",a?.City,"რაიონი",a?.District);
         street=dlg.Field("ქუჩა",a?.Street);
-        building=dlg.Field("შენობა",a?.Building);
-        unit=dlg.Field("ბინა / ოფისი",a?.Unit);
+        (building,unit)=dlg.Pair("შენობა",a?.Building,"ბინა / ოფისი",a?.Unit);
         postal=dlg.Field("ინდექსი",a?.PostalCode);
-        lat=dlg.Field("განედი",a?.Latitude?.ToString(Numbers));
-        lon=dlg.Field("გრძედი",a?.Longitude?.ToString(Numbers));
+        (lat,lon)=dlg.Pair("განედი",a?.Latitude?.ToString(Numbers),"გრძედი",a?.Longitude?.ToString(Numbers));
         map.Click+=(_,_)=>{
-            using var picker=new MapDialog(text.Text,decimal.TryParse(lat.Text,out var y)&&decimal.TryParse(lon.Text,out var x)&&y is >=-85 and <=85&&x is >=-180 and <=180
+            using var picker=new MapDialog(text.Text,decimal.TryParse(lat.Text,NumberStyles.Float,Numbers,out var y)&&decimal.TryParse(lon.Text,NumberStyles.Float,Numbers,out var x)&&y is >=-85 and <=85&&x is >=-180 and <=180
                 ? ((double)y,(double)x):null);
             if(picker.ShowDialog(dlg)!=DialogResult.OK)return;
             lat.Text=picker.Map.Lat.ToString("F7",Numbers);
             lon.Text=picker.Map.Lon.ToString("F7",Numbers);
-            if(picker.Selected is Address found){
+            if(picker.UseAddress && picker.Selected is Address found){
                 text.Text=found.Value;country.Text=found.Country;city.Text=found.City;region.Text=found.Region;
                 district.Text=found.District;street.Text=found.Street;building.Text=found.Building;postal.Text=found.PostalCode;
             }
@@ -77,42 +73,52 @@ internal sealed class MapDialog:Form
 {
     internal readonly TileMap Map=new();
     internal Address? Selected;
-    readonly TextBox search=new(){Dock=DockStyle.Top,AccessibleName="მისამართის ძებნა",PlaceholderText="მინიმუმ 3 სიმბოლო"};
-    readonly ListBox matches=new(){Dock=DockStyle.Top,Height=94,DisplayMember="Value",HorizontalScrollbar=true,AccessibleName="შედეგები"};
-    readonly Label info=new(){Dock=DockStyle.Bottom,Height=30,TextAlign=ContentAlignment.MiddleLeft};
+    readonly CheckBox replace=new(){Text="მოძიებული მისამართის გამოყენება",AutoSize=true,Checked=true,Enabled=false};
+    internal bool UseAddress=>replace.Checked;
+    readonly TextBox search=new(){Dock=DockStyle.Fill,AccessibleName="მისამართის ძებნა",PlaceholderText="მინიმუმ 3 სიმბოლო"};
+    readonly ListBox matches=new(){Dock=DockStyle.Top,Visible=false,Height=91,DisplayMember="Value",HorizontalScrollbar=true,AccessibleName="შედეგები"};
+    readonly Label info=new(){Dock=DockStyle.Bottom,Height=29,AutoEllipsis=true,BorderStyle=BorderStyle.Fixed3D,TextAlign=ContentAlignment.MiddleLeft};
     readonly Button ok=new(){Text="წერტილის არჩევა",Width=165,Height=32};
     CancellationTokenSource? lookup;
     public MapDialog(string value,(double lat,double lon)? point){
-        Text="OpenStreetMap  •  Photon";ClientSize=new(800,635);MinimumSize=new(590,500);StartPosition=FormStartPosition.CenterParent;
+        Text="მისამართის არჩევა  •  OpenStreetMap";Padding=new Padding(8);ClientSize=new(784,590);MinimumSize=new(600,480);StartPosition=FormStartPosition.CenterParent;
         search.Text=value;
-        var tools=new FlowLayoutPanel{Dock=DockStyle.Bottom,Height=43};
+        var queryBar=new Panel{Dock=DockStyle.Top,Height=34};
+        var find=new Button{Dock=DockStyle.Right,Width=100,Text="ძიება",Image=Art.Icon("magnifier"),TextImageRelation=TextImageRelation.ImageBeforeText};
+        find.Click+=(_,_)=>Find(false);
+        queryBar.Controls.AddRange([search,find]);
+        var tools=new FlowLayoutPanel{Dock=DockStyle.Bottom,Height=40};
         Button Btn(string name,int width,Action click){
             var b=new Button{Text=name,Height=32,Width=width,AccessibleName=name};
             b.Click+=(_,_)=>click();tools.Controls.Add(b);return b;
         }
-        Btn("−",40,()=>Map.Zoom(-1));Btn("+",40,()=>Map.Zoom(1));
+        Btn("−",40,()=>Map.Zoom(-1)).AccessibleName="დაშორება";Btn("+",40,()=>Map.Zoom(1)).AccessibleName="მიახლოება";
         Btn("ცენტრი",94,()=>Map.PinCenter());
-        Btn("ძიება",90,()=>Find(false));
+        ok.Image=Art.Icon("map");ok.TextImageRelation=TextImageRelation.ImageBeforeText;
         tools.Controls.Add(ok);ok.Click+=(_,_)=>DialogResult=DialogResult.OK;
         CancelButton=Btn("გაუქმება",105,()=>DialogResult=DialogResult.Cancel);
         var credit=new LinkLabel{Text="© OpenStreetMap contributors  •  Photon",AutoSize=true,Padding=new Padding(5),Dock=DockStyle.Bottom};
         credit.LinkClicked+=(_,_)=>System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://www.openstreetmap.org/copyright"){UseShellExecute=true});
-        Controls.AddRange([Map,matches,search,info,tools,credit]);
+        var options=new Panel{Dock=DockStyle.Bottom,Height=29};
+        replace.Dock=DockStyle.Left;credit.Dock=DockStyle.Right;
+        options.Controls.AddRange([replace,credit]);
+        var notice=new Label{Text="ძებნის ტექსტი და არჩეული წერტილი იგზავნება Photon-ში.",Dock=DockStyle.Top,Height=23};
+        Controls.AddRange([Map,matches,notice,queryBar,info,tools,options]);
         ok.Enabled=point.HasValue;
         if(point.HasValue)Map.SetPin(point.Value.lat,point.Value.lon);
-        info.Text="ძიება იგზავნება Photon-ში. დააწკაპუნეთ რუკაზე მისამართის მისაღებად.";
+        info.Text=(point.HasValue?$"{Map.Lat:F6}, {Map.Lon:F6}   •   ":"")+"დააწკაპუნეთ რუკაზე ან აირჩიეთ ცენტრი.";
         search.TextChanged+=(_,_)=>Find(false);
-        search.KeyDown+=(_,e)=>{if(e.KeyCode==Keys.Down&&matches.Items.Count>0){matches.Focus();matches.SelectedIndex=0;e.SuppressKeyPress=true;}};
+        search.KeyDown+=(_,e)=>{if(e.KeyCode==Keys.Enter){Find(false);e.SuppressKeyPress=true;}if(e.KeyCode==Keys.Down&&matches.Items.Count>0){matches.Focus();matches.SelectedIndex=0;e.SuppressKeyPress=true;}};
         matches.SelectedIndexChanged+=(_,_)=>{
             if(matches.SelectedItem is not Address place)return;
             lookup?.Cancel();Selected=place;Map.SetPin((double)place.Latitude!.Value,(double)place.Longitude!.Value);
-            info.Text=place.Value;ok.Enabled=true;
+            info.Text=$"{Map.Lat:F6}, {Map.Lon:F6}   •   "+place.Value;ok.Enabled=replace.Enabled=true;
         };
         Map.Picked+=()=>Find(true);
         FormClosed+=(_,_)=>lookup?.Cancel();
     }
     async void Find(bool reverse){
-        lookup?.Cancel();Selected=null;matches.Items.Clear();ok.Enabled=reverse;
+        lookup?.Cancel();Selected=null;matches.Items.Clear();ok.Enabled=reverse;replace.Enabled=matches.Visible=false;
         if(!reverse&&search.Text.Trim().Length<3){info.Text="მინიმუმ 3 სიმბოლო";return;}
         using var pending=lookup=new CancellationTokenSource();
         string query=reverse?FormattableString.Invariant($"reverse?lat={Map.Lat:F7}&lon={Map.Lon:F7}&limit=1"):
@@ -123,10 +129,11 @@ internal sealed class MapDialog:Form
             var result=await Geography.Find(query,pending.Token);
             if(pending.IsCancellationRequested||IsDisposed)return;
             if(reverse){
-                Selected=result.FirstOrDefault();
+                Selected=result.FirstOrDefault();replace.Enabled=Selected!=null;
                 info.Text=$"{Map.Lat:F6}, {Map.Lon:F6}   •   "+(Selected?.Value??"მისამართი ვერ მოიძებნა");
             }else{
                 foreach(var item in result)matches.Items.Add(item);
+                matches.Visible=result.Count>0;
                 info.Text=result.Count==0?"ვერ მოიძებნა":"აირჩიეთ შედეგი";
             }
         }catch(Exception ex){if(!pending.IsCancellationRequested&&!IsDisposed)info.Text="Photon • "+ex.Message;}

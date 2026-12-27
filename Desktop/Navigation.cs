@@ -45,6 +45,10 @@ internal sealed partial class DirectoryForm
             var byId=all.ToDictionary(c=>c.Id);
             var visible=all.Where(c=>Matches(c,term,digits)).ToList();
             var matching=visible.Select(c=>c.Id).ToHashSet();
+            // An edit can invalidate the current search. Keep the edited client on screen.
+            if(!filtering&&current!=null&&term.Length>0&&!matching.Contains(current.Id)){
+                search.Clear();term="";visible=all;matching=byId.Keys.ToHashSet();
+            }
             matches=visible.Count;
             var keyMode=(view,view==2?level.SelectedIndex:0);
             previous=term.Length==0?keyMode:null;
@@ -136,7 +140,8 @@ internal sealed partial class DirectoryForm
             editor.Enabled=rs.Enabled=c!=null;
             Caption();
             legal.Text=c?.Name;trade.Text=c?.TradeName;vat.Text=c?.TaxId;
-            archived.Checked=c?.Archived==true;tax.CheckState=c?.IsTaxPayer switch{true=>CheckState.Checked,false=>CheckState.Unchecked,_=>CheckState.Indeterminate};
+            archived.Checked=c?.Archived==true;tax.SelectedIndex=c?.IsTaxPayer switch{true=>1,false=>2,_=>0};
+            goParent.Enabled=c?.ParentId!=null;
             parent.Items.Clear();parent.Items.Add("—");categories.Items.Clear();categories.SmallImageList!.Images.Clear();
             if(c!=null){
                 var children=db.Clients.Records.Where(x=>x.ParentId.HasValue).ToLookup(x=>x.ParentId!.Value);
@@ -154,8 +159,14 @@ internal sealed partial class DirectoryForm
         if(folder==null)Open();if(folder==null)return;
         using var dialog=new EntryDialog("კატეგორია");
         var label=dialog.Field("სახელი",category?.Label);
-        var color=new Button{Text="ფერი",BackColor=category==null?Color.SteelBlue:Art.ColorOf(category)};
-        color.Click+=(_,_)=>{using var pick=new ColorDialog{Color=color.BackColor,FullOpen=true};if(pick.ShowDialog(dialog)==DialogResult.OK)color.BackColor=pick.Color;};
+        var color=new Button{BackColor=category==null?Color.SteelBlue:Art.ColorOf(category)};
+        void Swatch(){
+            var c=color.BackColor;
+            color.ForeColor=(299*c.R+587*c.G+114*c.B)>140000?Color.Black:Color.White;
+            color.Text=$"{c.R}, {c.G}, {c.B}     •     ფერის არჩევა…";
+        }
+        Swatch();
+        color.Click+=(_,_)=>{using var pick=new ColorDialog{Color=color.BackColor,FullOpen=true};if(pick.ShowDialog(dialog)==DialogResult.OK)color.BackColor=pick.Color;Swatch();};
         dialog.Row("RGB",color);
         if(!dialog.Accept(this,()=>{
             if(string.IsNullOrWhiteSpace(label.Text)||db.Categories.Records.Any(x=>x!=category&&x.Label.Equals(label.Text.Trim(),StringComparison.OrdinalIgnoreCase)))
@@ -165,18 +176,23 @@ internal sealed partial class DirectoryForm
         category.Label=label.Text.Trim();category.Color=$"{color.BackColor.R},{color.BackColor.G},{color.BackColor.B}";
         category.UpdatedUtc=DateTime.UtcNow;dirty=true;SelectEntity(current);Rebuild();
     }
+    DecisionDialog PreviewName(string id,string original,string found)=>new("RS.ge","გამოვიყენოთ მოძიებული დასახელება?",
+        $"ს/კ   {id}"+Environment.NewLine+"ახლა   "+original+Environment.NewLine+"RS.ge   "+found,"გამოყენება","magnifier");
+
     CancellationTokenSource? request;
     async void Lookup(object? sender,EventArgs e)
     {
         if(request!=null){request.Cancel();return;}
         var original=current;if(original==null)return;
-        using var cancel=request=new();rs.Text="გაუქმება";
+        using var cancel=request=new();rs.Text="გაუქმება";rs.Image=null;
         string id=vat.Text,before=legal.Text;
         try{
             var name=await new TaxpayerLookup().NameAsync(id,cancel.Token);
-            if(!IsDisposed&&!cancel.IsCancellationRequested&&current==original&&id==vat.Text&&before==legal.Text&&
-                MessageBox.Show(this,name+"\nგამოვიყენოთ?",Text,MessageBoxButtons.YesNo)==DialogResult.Yes){legal.Text=name;Rebuild();}
+            if(!IsDisposed&&!cancel.IsCancellationRequested&&current==original&&id==vat.Text&&before==legal.Text){
+                using var preview=PreviewName(id,before,name);
+                if(preview.ShowDialog(this)==DialogResult.Yes){legal.Text=name;Rebuild();}
+            }
         }catch(Exception ex){if(!IsDisposed&&!cancel.IsCancellationRequested)MessageBox.Show(this,ex.Message);}
-        finally{request=null;if(!IsDisposed)rs.Text="RS.ge";}
+        finally{request=null;if(!IsDisposed){rs.Text="RS.ge";rs.Image=Art.Icon("magnifier");}}
     }
 }

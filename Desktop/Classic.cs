@@ -17,7 +17,7 @@ internal sealed partial class DirectoryForm
         menu.Items.AddRange(new ToolStripItem[]{file,client,view});
         void Command(ToolStripMenuItem group,string text,string icon,Keys keys,Action run)=>
             group.DropDownItems.Add(new ToolStripMenuItem(text,Art.Icon(icon),(_,_)=>Run(run)){ShortcutKeys=keys});
-        void Reload(){if(folder!=null&&Discard())LoadFolder(folder);}
+        void Reload(){if(folder!=null&&ConfirmPendingChanges())LoadFolder(folder);}
         void Child(){if(current!=null)Add(current.Id);}
         Command(file,"გახსნა…","folder",Keys.Control|Keys.O,Open);
         Command(file,"შენახვა","disk",Keys.Control|Keys.S,Save);
@@ -45,8 +45,11 @@ internal sealed partial class DirectoryForm
         Controls.AddRange([split,bar,menu,foot]);
     }
 
-    void Locate(){
-        var target=current;search.Clear();if(target!=null)SelectEntity(target);mode.SelectedIndex=0;Rebuild();tree.Focus();
+    void Locate()=>Reveal(current);
+    void Reveal(Client? target){
+        search.Clear();mode.SelectedIndex=0;
+        if(target!=null)SelectEntity(target);
+        Rebuild();tree.Focus();
     }
 
     void BuildExplorer(Control panel)
@@ -117,17 +120,27 @@ internal sealed partial class DirectoryForm
             field.Anchor=AnchorStyles.Left|AnchorStyles.Right;field.Dock=DockStyle.None;
             header.Controls.Add(field,col+1,row);header.SetColumnSpan(field,span);
         }
-        Field("დასახელება",legal,0,0,3);
-        Field("ს/კ",vat,0,1);Field("ბრენდი",trade,2,1);
-        Field("მშობელი",parent,0,2,3);
-        header.Controls.Add(tax,0,3);header.SetColumnSpan(tax,2);
-        var flags=new Panel{Dock=DockStyle.Fill,Margin=Padding.Empty};
-        archived.Dock=DockStyle.Left;
-        var lookup=Bar();lookup.GripStyle=ToolStripGripStyle.Hidden;lookup.Dock=DockStyle.Right;
-        lookup.Items.Add(rs);rs.Click+=Lookup;
-        flags.Controls.AddRange([archived,lookup]);header.Controls.Add(flags,2,3);header.SetColumnSpan(flags,2);
+        Panel WithButton(Control field,Button action){
+            var host=new Panel{Height=28};
+            field.Dock=DockStyle.Fill;
+            host.Controls.AddRange([field,action]);
+            return host;
+        }
+        Field("დასახელება *",legal,0,0,3);
+        Field("ს/კ *",WithButton(vat,rs),0,1);Field("ბრენდი",trade,2,1);
+        Field("მშობელი",WithButton(parent,goParent),0,2,3);
+        rs.Click+=Lookup;
+        goParent.Click+=(_,_)=>{
+            if(parent.SelectedItem is Client target)Reveal(target);
+        };
+        tax.Items.AddRange(["უცნობია","დიახ","არა"]);
+        tax.Width=88;tax.Dock=DockStyle.None;tax.DropDownWidth=100;
+        var flags=new FlowLayoutPanel{Dock=DockStyle.Fill,Margin=Padding.Empty,WrapContents=false};
+        flags.Controls.AddRange([new Label{Text="გადასახადის გადამხდელი",AutoSize=true,Anchor=AnchorStyles.Left},tax,archived]);
+        archived.Anchor=AnchorStyles.Left;
+        header.Controls.Add(flags,0,3);header.SetColumnSpan(flags,4);
         title.Controls.Add(header);
-        var cats=new GroupBox{Text="კატეგორიები",Dock=DockStyle.Right,Width=200,Padding=new Padding(6)};
+        var cats=new GroupBox{Text="კატეგორიები",Dock=DockStyle.Right,Width=184,Padding=new Padding(6)};
         categories.Columns.Add("კატეგორია",160);
         categories.Resize+=(_,_)=>categories.Columns[0].Width=Math.Max(100,categories.ClientSize.Width-3);
         var actions=Bar();actions.Dock=DockStyle.Bottom;actions.GripStyle=ToolStripGripStyle.Hidden;

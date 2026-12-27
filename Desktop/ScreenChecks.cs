@@ -1,0 +1,150 @@
+using GLGOffice.Clients;
+using Address=GLGOffice.Clients.Location;
+using System.Diagnostics;
+using System.Drawing.Imaging;
+
+internal sealed partial class DirectoryForm
+{
+    // --ui-smoke only. Never open the operator's directory or call RS.ge.
+    internal void Verify()
+    {
+        var now=new DateTime(2026,12,27,10,30,0,DateTimeKind.Utc);
+        static void Check(bool ok,string description){
+            if(!ok)throw new InvalidOperationException(description);
+        }
+        static void Capture(Form screen,string name){
+            Application.DoEvents();
+            screen.Refresh();
+            using var image=new Bitmap(screen.Width,screen.Height);
+            screen.DrawToBitmap(image,new Rectangle(Point.Empty,screen.Size));
+            image.Save("Clients"+name+".png",ImageFormat.Png);
+        }
+        void PageShot(int view,int page,DetailMode detail,string name){
+            mode.SelectedIndex=view;tabs.SelectedIndex=page;
+            tree.Detail=detail;tree.ExpandAll();tree.Focus();
+            Capture(this,name);
+        }
+        // Exercise the actual modal code path and cancel by default.
+        void DialogShot(string name,Action open,Action<Form>? exercise=null){
+            bool seen=false;
+            Exception? problem=null;
+            BeginInvoke(new Action(()=>{
+                var dialog=OwnedForms.FirstOrDefault(f=>f.Visible)??Application.OpenForms.Cast<Form>().LastOrDefault(f=>f!=this);
+                if(dialog==null)return;
+                try{
+                    seen=true;
+                    exercise?.Invoke(dialog);
+                    if(dialog.Visible)Capture(dialog,name);
+                }catch(Exception ex){problem=ex;}
+                finally{if(!dialog.IsDisposed&&dialog.Visible)dialog.DialogResult=DialogResult.Cancel;}
+            }));
+            open();
+            if(problem!=null)throw problem;
+            Check(seen,"Dialog did not open "+name);
+        }
+        Client Demo(string name,string number,Client? owner=null){
+            var day=db.Clients.Records.Count/2;
+            var row=new Client{Id=Guid.NewGuid(),Name=name,TaxId=number,CreatedUtc=now.AddDays(-42+day),UpdatedUtc=now.AddDays(-day),ParentId=owner?.Id,IsTaxPayer=true};
+            db.Clients.Records.Add(row);return row;
+        }
+        Show();
+        Capture(this,"-Start");
+        var initial=Size;
+        Size=MinimumSize;Application.DoEvents();
+        var split=Controls.OfType<SplitContainer>().Single();
+        Check(split.Panel2.Right<=split.ClientSize.Width&&split.Panel2.Width>=split.Panel2MinSize,"Small window clips editor");
+        Size=initial;
+        split.SplitterDistance=Math.Min(376,split.ClientSize.Width-split.SplitterWidth-split.Panel2MinSize);
+        foreach(var (label,color) in new[]{("საბითუმო","30,95,159"),("პარტნიორი","22,126,90"),("საცალო","190,92,20"),("ექსპორტი","125,77,168")})
+            db.Categories.Records.Add(new(){Id=Guid.NewGuid(),Label=label,Color=color,UpdatedUtc=now});
+        var root=Demo("Demo Supply","000000001");root.TradeName="Demo";
+        var branch=Demo("თბილისის ფილიალი","000000002",root);
+        var depot=Demo("საწყობი • თბილისი","000000003",branch);
+        var port=Demo("ბათუმის ფილიალი","000000004",root);
+        var shop=Demo("Sample Market","000000005");
+        var west=Demo("ქუთაისის ფილიალი","000000006",shop);
+        west.Archived=true;
+        root.Links.Add(new Relationship{TargetId=shop.Id,Label="პარტნიორი"});
+        root.Links.Add(new Relationship{TargetId=depot.Id,Label="მიწოდება"});
+        root.CategoryIds.AddRange(db.Categories.Records.Take(2).Select(x=>x.Id));
+        shop.CategoryIds.Add(db.Categories.Records[2].Id);
+        port.CategoryIds.Add(db.Categories.Records[0].Id);
+        depot.CategoryIds.Add(db.Categories.Records[0].Id);
+        root.Phones.Add(new Contact{Label="ოფისი",Value=Normalize("555123456","GE"),IsPrimary=true,Person="ნინო"});
+        root.Phones.Add(new Contact{Label="საწყობი",Value="+12025550123",Person="გიორგი"});
+        root.Emails.Add(new Contact{Label="ოფისი",Value="office@example.org",IsPrimary=true,Person="ნინო"});
+        root.Emails.Add(new Contact{Label="ბუღალტერია",Value="billing@example.org",Person="მარიამი"});
+        root.Locations.Add(new Address{Label="ოფისი",Country="საქართველო",City="თბილისი",Value="გალაკტიონ ტაბიძის ქ. 8, თბილისი",
+            Street="გალაკტიონ ტაბიძის ქ.",Building="8",District="სოლოლაკი",PostalCode="0105",Unit="2",Person="ნინო",
+            Region="თბილისი",Latitude=41.693m,Longitude=44.801m,IsPrimary=true});
+        root.Locations.Add(new Address{Label="საწყობი",City="ბათუმი",Country="საქართველო",Value="მაგალითის ქ. 2, ბათუმი"});
+        root.Metadata.Add(new Fact{Key="კოდი",Value="DEMO-001"});
+        root.Metadata.Add(new Fact{Key="სამუშაო საათები",Value="09:00 – 18:00"});
+        var cities=new[]{"თბილისი","თბილისი","ბათუმი","ქუთაისი","ქუთაისი"};
+        int i=0;
+        foreach(var c in new[]{branch,depot,port,shop,west}){
+            c.Locations.Add(new Address{Label="ოფისი",City=cities[i],Country="საქართველო",Value=$"მაგალითის ქ. {i+1}, "+cities[i],IsPrimary=true});
+            c.Emails.Add(new Contact{Label="ოფისი",Value=$"branch{i+1}@example.org",IsPrimary=true});
+            c.Phones.Add(new Contact{Label="ოფისი",Value=$"+1202555013{i}",IsPrimary=true});
+            i++;
+        }
+        var legacy=new Client{Phone="555 12 34 56",City="Test",Address="First"};
+        Check(Upgrade(legacy)&&legacy.Phones.Single().Value=="+995555123456"&&!Upgrade(legacy),"Legacy conversion");
+        db.Validate();
+        // In-memory fixture only. Do not save to this example path.
+        folder=@"C:\GLGOffice\Demo";
+        SelectEntity(root);
+        for(i=0;i<mode.Items.Count;i++){
+            mode.SelectedIndex=i;Rebuild();tree.ExpandAll();Application.DoEvents();
+            Check(tree.Nodes.Count>0&&tree.SelectedNode?.Tag==root,"Tree mode "+i);
+        }
+        for(i=0;i<level.Items.Count;i++){mode.SelectedIndex=2;level.SelectedIndex=i;Rebuild();}
+        Check(!parent.Items.Contains(branch)&&lists[0].Items.Count==2,"Bad editor binding");
+        mode.SelectedIndex=0;tree.ExpandAll();Rebuild();
+        Check(tree.Nodes[0].IsExpanded&&categories.CheckedItems.Count==2&&tabs.TabPages[0].Text.Contains("(2)"),"Classic bindings");
+        search.Text="000000003";Check(matches==1&&firstMatch?.Level==2&&current==depot,"Nested search");
+        search.Text="not-a-client";Check(matches==0&&!editor.Visible&&empty.Visible&&current==null,"Empty filter");
+        Capture(this,"-NoResults");
+        search.Text="+995 555 12 34";Check(matches==1&&current==root,"Formatted phone");
+        search.Clear();Reveal(root);Check(tree.SelectedNode?.Tag==root,"Locate");
+        PageShot(0,0,DetailMode.Contacts,"");
+        PageShot(1,2,DetailMode.Contacts,"-Categories");
+        tree.SelectedNode=tree.Nodes.Cast<SectionNode>().Single(n=>n.Category==db.Categories.Records[0]);
+        Check(overview.Visible&&members.Items.Count==3&&!editor.Visible,"Group overview");
+        Capture(this,"-Members");
+        members.Items[0].Selected=true;OpenMember();Check(current==root&&editor.Visible,"Open group member");
+        level.SelectedIndex=2;
+        PageShot(2,1,DetailMode.Email,"-Location");
+        PageShot(3,3,DetailMode.Dates,"-Created");
+        PageShot(4,0,DetailMode.Address,"-Modified");
+        PageShot(5,1,DetailMode.Compact,"-Flat");
+        PageShot(6,4,DetailMode.Contacts,"-Links");
+        Reveal(root);tabs.SelectedIndex=0;search.Text="000000003";search.Focus();
+        Capture(this,"-Search");
+        Reveal(root);
+        string[] names=["-Phone","-Email","-Address","-Metadata","-Relationship"];
+        for(i=0;i<names.Length;i++){
+            tabs.SelectedIndex=i;
+            DialogShot(names[i],()=>Change(i,0));
+        }
+        DialogShot("-Category",()=>EditCategory(db.Categories.Records[0]));
+        using(var rsPreview=PreviewName(root.TaxId!,root.Name,"შპს დემო • Demo Supply"))
+            DialogShot("-Lookup",()=>rsPreview.ShowDialog(this));
+        tabs.SelectedIndex=0;
+        lists[0].Items[1].Selected=true;
+        var actions=tabs.TabPages[0].Controls.OfType<ToolStrip>().Single();
+        DialogShot("-Delete",()=>actions.Items[2].PerformClick());
+        Check(root.Phones.Count==2&&!dirty,"Cancelled dialogs must not change records");
+        using(var map=new MapDialog(root.Locations[0].Value,(41.693,44.801))){
+            map.Show(this);
+            var watch=Stopwatch.StartNew();
+            while(!map.Map.IsReady && watch.ElapsedMilliseconds<12000){Application.DoEvents();Thread.Sleep(40);}
+            Capture(map,"-Map");
+            map.Close();
+        }
+        Add(branch.Id);Capture(this,"-New");
+        Check(current?.ParentId==branch.Id&&dirty,"Child creation");
+        DialogShot("-Unsaved",()=>ConfirmPendingChanges());
+        dirty=false;
+    }
+}
