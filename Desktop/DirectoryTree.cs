@@ -7,7 +7,7 @@ internal sealed class ClientNode : TreeNode
     internal readonly Client Record;
     internal readonly string Phone, City, Email, Address, Added, Modified;
     internal ClientNode(Client client, string phone, string city, string email, string address)
-        : base(string.IsNullOrWhiteSpace(client.Name) ? "—" : client.Name)
+        : base(string.IsNullOrWhiteSpace(client.Name) ? "ახალი კლიენტი" : client.Name)
     {
         Tag = Record = client;
         Name = client.Id.ToString();
@@ -119,7 +119,8 @@ internal sealed class DirectoryTree : TreeView
         var bg = highlight ? SystemBrushes.Highlight : selected ? SystemBrushes.ControlLight :
             group ? SystemBrushes.Control : SystemBrushes.Window;
         var ink = highlight ? SystemColors.HighlightText : selected || group ? SystemColors.ControlText : ForeColor;
-        var secondary = highlight || selected || SystemInformation.HighContrast ? ink : SystemColors.GrayText;
+        var secondary = highlight || selected || SystemInformation.HighContrast ? ink :
+            Color.FromArgb((ink.R*3+BackColor.R)/4,(ink.G*3+BackColor.G)/4,(ink.B*3+BackColor.B)/4);
         g.FillRectangle(bg, area);
         strong ??= new Font(Font, FontStyle.Bold);
         int left = area.Left + Px(4), right = area.Right - Px(5);
@@ -166,7 +167,7 @@ internal sealed class DirectoryTree : TreeView
                     if (row.Phone.Length>0) Part("telephone",row.Phone,left,row.City.Length==0?right:Math.Min(right,divide));
                     if (row.City.Length>0) Part("house",row.City,row.Phone.Length==0?left:divide+Px(4),right);
                     if (row.City.Length==0 && row.Phone.Length==0)
-                        Part(row.Email.Length>0?"email":"book_open",row.Email.Length>0?row.Email:row.Modified,left,right);
+                        Part(row.Email.Length>0?"email":"pencil",row.Email.Length>0?row.Email:row.Modified,left,right);
                     break;
                 case DetailMode.Email: Part("email",row.Email.Length>0 ? row.Email : "—",left,right); break;
                 case DetailMode.Address: Part("map",row.Address.Length>0 ? row.Address : "—",left,right); break;

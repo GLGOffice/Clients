@@ -4,7 +4,7 @@ internal sealed partial class DirectoryForm
 {
     readonly ToolStripStatusLabel count=new(){BorderSides=ToolStripStatusLabelBorderSides.All,BorderStyle=Border3DStyle.SunkenOuter};
     readonly ToolStripStatusLabel state=new(){BorderSides=ToolStripStatusLabelBorderSides.All,BorderStyle=Border3DStyle.SunkenOuter};
-    ToolStripButton saveButton=null!,childButton=null!;
+    ToolStripButton saveButton=null!,childButton=null!,discardDraft=null!;
     int matches;
 
     void InstallCommands(SplitContainer split)
@@ -38,6 +38,10 @@ internal sealed partial class DirectoryForm
         bar.Items.Add(new ToolStripSeparator());
         Tool(bar,"კატეგორია","tag",()=>EditCategory(null));
         Tool(bar,"განახლება","arrow_refresh",Reload);
+        discardDraft=Tool(bar,"ახლის გაუქმება","delete",CancelDraft);
+        discardDraft.Alignment=ToolStripItemAlignment.Right;
+        file.DropDownOpening+=(_,_)=>file.DropDownItems[1].Enabled=dirty;
+        client.DropDownOpening+=(_,_)=>client.DropDownItems[1].Enabled=current!=null;
         var foot=new StatusStrip{RenderMode=ToolStripRenderMode.System};
         status.BorderSides=ToolStripStatusLabelBorderSides.All;
         status.BorderStyle=Border3DStyle.SunkenOuter;
@@ -106,14 +110,14 @@ internal sealed partial class DirectoryForm
         if(entries?.FirstOrDefault(p=>p.IsPrimary) is Contact contact)Clipboard.SetText(contact.Value);
     }
 
-    void Caption()=>title.Text=current==null?"კლიენტის დამატება (Ctrl+N)":"რეკვიზიტები";
+    void Caption()=>title.Text=current!=null&&drafts.Contains(current.Id)?"ახალი კლიენტი":"რეკვიზიტები";
     void BuildEditor(){
         var top=new Panel{Dock=DockStyle.Top,Height=177,Padding=new Padding(0,0,0,6)};
         var header=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=4,RowCount=4};
         header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,54));
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,60));
         header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,46));
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,40));
         for(int i=0;i<4;i++)header.RowStyles.Add(new RowStyle(SizeType.Percent,25));
         void Field(string caption,Control field,int col,int row,int span=1){
             header.Controls.Add(new Label{Text=caption,AutoSize=true,Anchor=AnchorStyles.Left},col,row);
@@ -140,7 +144,7 @@ internal sealed partial class DirectoryForm
         archived.Anchor=AnchorStyles.Left;
         header.Controls.Add(flags,0,3);header.SetColumnSpan(flags,4);
         title.Controls.Add(header);
-        var cats=new GroupBox{Text="კატეგორიები",Dock=DockStyle.Right,Width=184,Padding=new Padding(6)};
+        var cats=new GroupBox{Text="კატეგორიები",Dock=DockStyle.Right,Width=178,Padding=new Padding(6)};
         categories.Columns.Add("კატეგორია",160);
         categories.Resize+=(_,_)=>categories.Columns[0].Width=Math.Max(100,categories.ClientSize.Width-3);
         var actions=Bar();actions.Dock=DockStyle.Bottom;actions.GripStyle=ToolStripGripStyle.Hidden;

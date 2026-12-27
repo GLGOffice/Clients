@@ -27,7 +27,7 @@ internal sealed partial class DirectoryForm
             list.Columns[0].Width=w/4;list.Columns[1].Width=headers.Length==3?w/2:w*3/4;
             if(headers.Length==3)list.Columns[2].Width=w/4;
         };
-        lists.Add(list);tabs.TabPages.Add(page);page.ImageKey=icon;
+        lists.Add(list);recordTabs.Add(page);tabs.TabPages.Add(page);page.ImageKey=icon;
         var tools=Bar();tools.GripStyle=ToolStripGripStyle.Hidden;
         int Selected()=>list.SelectedIndices.Count>0?list.SelectedIndices[0]:-1;
         void Edit(){if(Selected()>=0)Change(index,Selected());}
@@ -63,6 +63,7 @@ internal sealed partial class DirectoryForm
             for(int k=1;k<tools.Items.Count;k++)tools.Items[k].Enabled=i>=0;
             if(primary!=null)primary.Enabled=i>=0&&list.Items[i].Tag is Contact{IsPrimary:false};
         }
+        refreshActions.Add(UpdateActions);
         list.SelectedIndexChanged+=(_,_)=>UpdateActions();UpdateActions();
         list.ItemActivate+=(_,_)=>Run(Edit);
         list.KeyDown+=(_,e)=>{
@@ -74,30 +75,29 @@ internal sealed partial class DirectoryForm
     }
     static System.Collections.IList RowsFor(Client c,int index)=>index switch{0=>c.Phones,1=>c.Emails,2=>c.Locations,3=>c.Metadata,_=>c.Links};
     void FillLists(){
-        foreach(var view in lists){
-            view.Items.Clear();
-            var tab=tabs.TabPages[lists.IndexOf(view)];
-            tab.Text=$"{tab.Tag} ({view.Items.Count})";
-        }
-        if(current==null)return;
         for(int i=0;i<lists.Count;i++){
             var list=lists[i];
-            var tab=tabs.TabPages[i];
-            tab.Text=$"{tab.Tag} ({RowsFor(current,i).Count})";
+            var tab=recordTabs[i];
+            list.Items.Clear();
+            refreshActions[i]();
+            var caption=i switch{0=>"ტელ.",3=>"ველები",_=>tab.Tag};
+            tab.Text=$"{caption} ({(current==null?0:RowsFor(current,i).Count)})";
+            if(current==null)continue;
             foreach(var item in RowsFor(current,i)){
                 string[] cells=item switch{
                     Contact x=>[(x.IsPrimary?"★ ":"")+x.Label,i==0?PhoneText(x.Value):x.Value,x is Address a?a.City??"":x.Person??""],
                     Fact f=>[f.Key,f.Value],
                     Relationship l=>[l.Label,db.Clients.Records.First(x=>x.Id==l.TargetId).ToString()],
                     _=>[]};
-                var row=new ListViewItem(cells){ImageKey=tabs.TabPages[i].ImageKey,Tag=item,ToolTipText=string.Join("   •   ",cells.Where(x=>x.Length>0))};
+                var row=new ListViewItem(cells){ImageKey=recordTabs[i].ImageKey,Tag=item,ToolTipText=string.Join("   •   ",cells.Where(x=>x.Length>0))};
                 if(item is Contact{IsPrimary:true}){row.BackColor=SystemColors.Info;row.ForeColor=SystemColors.InfoText;}
                 list.Items.Add(row);
             }
         }
+        FillSummary();
     }
     void ChangedRows(int? position=null){
-        var view=lists[tabs.SelectedIndex];
+        var view=lists[recordTabs.IndexOf(tabs.SelectedTab!)];
         int pos=position??(view.SelectedIndices.Count>0?view.SelectedIndices[0]:int.MaxValue);
         Touch();FillLists();Rebuild();
         if(view.Items.Count>0){
@@ -111,7 +111,7 @@ internal sealed partial class DirectoryForm
         var c=current;if(c==null)return;
         var rows=RowsFor(c,kind);
         object? old=index<0?null:rows[index];
-        using var dialog=new EntryDialog((string)tabs.TabPages[kind].Tag!+(index<0?"  •  დამატება":"  •  შეცვლა"),kind==2);
+        using var dialog=new EntryDialog((string)recordTabs[kind].Tag!+(index<0?"  •  დამატება":"  •  შეცვლა"),kind==2);
         var label=dialog.Field(kind==3?"ველი":"ნიშნული",old switch{Contact x=>x.Label,Fact f=>f.Key,Relationship l=>l.Label,_=>null});
         void Unique(string text){
             if(string.IsNullOrWhiteSpace(text)){label.Focus();throw new InvalidDataException("შეავსეთ ველი • "+label.AccessibleName);}
@@ -134,8 +134,8 @@ internal sealed partial class DirectoryForm
             }))return;
         }else{
             var before=old as Contact;
-            var primary=new CheckBox{Text="ძირითადად არჩევა",Checked=rows.Count==0||before?.IsPrimary==true,Enabled=rows.Count!=0&&before?.IsPrimary!=true};
-            dialog.Row("ძირითადი",primary);
+            var primary=new CheckBox{Text="ძირითადი",Checked=rows.Count==0||before?.IsPrimary==true,Enabled=rows.Count!=0&&before?.IsPrimary!=true};
+            dialog.Row("სტატუსი",primary);
             ComboBox? region=null;
             if(kind==0){
                 region=MenuList("ქვეყანა");
@@ -148,7 +148,7 @@ internal sealed partial class DirectoryForm
                 if(region.SelectedIndex<0)region.SelectedIndex=0;
                 dialog.Row("ქვეყანა",region);
             }
-            var value=dialog.Field((string)tabs.TabPages[kind].Tag!,kind==0&&before!=null?PhoneText(before.Value):before?.Value);
+            var value=dialog.Field((string)recordTabs[kind].Tag!,kind==0&&before!=null?PhoneText(before.Value):before?.Value);
             var person=dialog.Field("პირი",before?.Person);
             if(kind==0)value.Leave+=(_,_)=>{try{value.Text=PhoneText(Normalize(value.Text,region!.Text[..2]));}catch(Exception){}};
             AddressFields? address=kind==2?new AddressFields(dialog,value,before as Address):null;

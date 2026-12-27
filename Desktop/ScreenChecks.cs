@@ -20,7 +20,7 @@ internal sealed partial class DirectoryForm
             image.Save("Clients"+name+".png",ImageFormat.Png);
         }
         void PageShot(int view,int page,DetailMode detail,string name){
-            mode.SelectedIndex=view;tabs.SelectedIndex=page;
+            mode.SelectedIndex=view;tabs.SelectedIndex=page+1;
             tree.Detail=detail;tree.ExpandAll();tree.Focus();
             Capture(this,name);
         }
@@ -36,7 +36,7 @@ internal sealed partial class DirectoryForm
                     exercise?.Invoke(dialog);
                     if(dialog.Visible)Capture(dialog,name);
                 }catch(Exception ex){problem=ex;}
-                finally{if(!dialog.IsDisposed&&dialog.Visible)dialog.DialogResult=DialogResult.Cancel;}
+                finally{if(!dialog.IsDisposed&&dialog.Visible&&dialog.DialogResult==DialogResult.None)dialog.DialogResult=DialogResult.Cancel;}
             }));
             open();
             if(problem!=null)throw problem;
@@ -101,13 +101,17 @@ internal sealed partial class DirectoryForm
         for(i=0;i<level.Items.Count;i++){mode.SelectedIndex=2;level.SelectedIndex=i;Rebuild();}
         Check(!parent.Items.Contains(branch)&&lists[0].Items.Count==2,"Bad editor binding");
         mode.SelectedIndex=0;tree.ExpandAll();Rebuild();
-        Check(tree.Nodes[0].IsExpanded&&categories.CheckedItems.Count==2&&tabs.TabPages[0].Text.Contains("(2)"),"Classic bindings");
+        Check(tree.Nodes[0].IsExpanded&&categories.CheckedItems.Count==2&&recordTabs[0].Text.Contains("(2)"),"Classic bindings");
         search.Text="000000003";Check(matches==1&&firstMatch?.Level==2&&current==depot,"Nested search");
         search.Text="not-a-client";Check(matches==0&&!editor.Visible&&empty.Visible&&current==null,"Empty filter");
         Capture(this,"-NoResults");
         search.Text="+995 555 12 34";Check(matches==1&&current==root,"Formatted phone");
         search.Clear();Reveal(root);Check(tree.SelectedNode?.Tag==root,"Locate");
-        PageShot(0,0,DetailMode.Contacts,"");
+        PageShot(0,-1,DetailMode.Contacts,"");
+        Check(summary.Items.Count==12,"Contact and child overview");
+        summary.Items[0].Selected=true;OpenSummary();
+        Check(tabs.SelectedTab==recordTabs[0]&&lists[0].SelectedIndices.Count==1,"Overview row navigation");
+        PageShot(0,0,DetailMode.Contacts,"-Phones");
         PageShot(1,2,DetailMode.Contacts,"-Categories");
         tree.SelectedNode=tree.Nodes.Cast<SectionNode>().Single(n=>n.Category==db.Categories.Records[0]);
         Check(overview.Visible&&members.Items.Count==3&&!editor.Visible,"Group overview");
@@ -124,15 +128,15 @@ internal sealed partial class DirectoryForm
         Reveal(root);
         string[] names=["-Phone","-Email","-Address","-Metadata","-Relationship"];
         for(i=0;i<names.Length;i++){
-            tabs.SelectedIndex=i;
+            tabs.SelectedTab=recordTabs[i];
             DialogShot(names[i],()=>Change(i,0));
         }
         DialogShot("-Category",()=>EditCategory(db.Categories.Records[0]));
         using(var rsPreview=PreviewName(root.TaxId!,root.Name,"შპს დემო • Demo Supply"))
             DialogShot("-Lookup",()=>rsPreview.ShowDialog(this));
-        tabs.SelectedIndex=0;
+        tabs.SelectedTab=recordTabs[0];
         lists[0].Items[1].Selected=true;
-        var actions=tabs.TabPages[0].Controls.OfType<ToolStrip>().Single();
+        var actions=recordTabs[0].Controls.OfType<ToolStrip>().Single();
         DialogShot("-Delete",()=>actions.Items[2].PerformClick());
         Check(root.Phones.Count==2&&!dirty,"Cancelled dialogs must not change records");
         using(var map=new MapDialog(root.Locations[0].Value,(41.693,44.801))){
@@ -142,9 +146,14 @@ internal sealed partial class DirectoryForm
             Capture(map,"-Map");
             map.Close();
         }
-        Add(branch.Id);Capture(this,"-New");
+        Add(branch.Id);legal.Text="საბურთალოს ფილიალი";vat.Text="000000007";Rebuild();Capture(this,"-New");
         Check(current?.ParentId==branch.Id&&dirty,"Child creation");
         DialogShot("-Unsaved",()=>ConfirmPendingChanges());
-        dirty=false;
+        Check(!actions.Items[1].Enabled&&!actions.Items[2].Enabled,"Stale contact actions");
+        DialogShot("-CancelDraft",CancelDraft,form=>{
+            Capture(form,"-CancelDraft");
+            form.DialogResult=DialogResult.Yes;
+        });
+        Check(current==branch&&!dirty&&db.Clients.Records.Count==6,"Discard draft");
     }
 }

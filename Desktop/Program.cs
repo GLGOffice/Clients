@@ -8,6 +8,7 @@ internal static class Program
     {
         CultureInfo.CurrentCulture=CultureInfo.InvariantCulture;
         ApplicationConfiguration.Initialize();
+        if(args.Contains("--ui-smoke"))Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
         using var app=new DirectoryForm();
         if(args.Contains("--ui-smoke")){try{app.Verify();}catch(Exception ex){File.WriteAllText("ui-error.txt",ex.ToString());Environment.ExitCode=1;}return;}
         Application.Run(app);
@@ -39,7 +40,9 @@ internal sealed partial class DirectoryForm : Form
     DirectoryStore db=new();
     Client? current;
     string? folder;
-    bool loading,dirty;
+    bool loading,changes;
+    readonly HashSet<Guid> drafts=[];
+    bool dirty=>changes||drafts.Count>0;
     readonly DirectoryTree tree=new();
     readonly ComboBox mode=MenuList("დაჯგუფება"),level=MenuList("მდებარეობის დონე"),parent=MenuList("მშობელი");
     readonly TextBox search=Input("ძებნა • სახელი ან ს/კ"),legal=Input("სახელწოდება"),vat=Input("ს/კ"),trade=Input("ბრენდი");
@@ -52,7 +55,7 @@ internal sealed partial class DirectoryForm : Form
     readonly Panel editor=new(){Dock=DockStyle.Fill,Padding=new Padding(0,3,5,5)};
     readonly ListView categories=new(){Dock=DockStyle.Fill,CheckBoxes=true,View=View.Details,HeaderStyle=ColumnHeaderStyle.None,
         MultiSelect=false,FullRowSelect=true,HideSelection=false,AccessibleName="კატეგორიები",SmallImageList=new ImageList{ColorDepth=ColorDepth.Depth32Bit}};
-    readonly TabControl tabs=new(){Dock=DockStyle.Fill,ImageList=Art.Icons,Padding=new Point(6,4)};
+    readonly TabControl tabs=new(){Dock=DockStyle.Fill,ImageList=Art.Icons,Padding=new Point(3,4)};
     readonly List<ListView> lists=[];
     readonly Button rs=new(){Dock=DockStyle.Right,Width=72,Text="RS.ge",Image=Art.Icon("magnifier"),TextImageRelation=TextImageRelation.ImageBeforeText,AccessibleName="RS.ge • სახელის მოძიება ს/კ-ით"};
     static ComboBox MenuList(string name)=>new(){DropDownStyle=ComboBoxStyle.DropDownList,AccessibleName=name,Dock=DockStyle.Top,DropDownWidth=340};
@@ -84,6 +87,7 @@ internal sealed partial class DirectoryForm : Form
         Page("მისამართი","house","ნიშნული","მისამართი","ქალაქი");
         Page("მონაცემები","book_open","ველი","მნიშვნელობა");
         Page("კავშირები","link","კავშირი","კლიენტი");
+        BuildSummary();
         tree.AfterSelect+=(_,e)=>{if(!loading)Visit(e.Node);};
         mode.SelectedIndexChanged+=(_,_)=>Rebuild();
         level.SelectedIndexChanged+=(_,_)=>Rebuild();
@@ -116,10 +120,27 @@ internal sealed partial class DirectoryForm : Form
         state.Text=dirty?"შესანახია":folder==null?"მზადაა":"შენახულია";
         saveButton.Enabled=dirty;
         childButton.Enabled=current!=null;
+        discardDraft.Visible=current!=null&&drafts.Contains(current.Id);
         if(current!=null)dates.Text=$"  დამატება   {current.CreatedUtc.ToLocalTime():dd.MM.yyyy HH:mm}          ცვლილება   {current.UpdatedUtc.ToLocalTime():dd.MM.yyyy HH:mm}";
         else dates.Text="";
     }
-    void Touch(){if(current!=null)current.UpdatedUtc=DateTime.UtcNow;dirty=true;Info();}
+    void Touch(){
+        if(current==null)return;
+        current.UpdatedUtc=DateTime.UtcNow;
+        if(!drafts.Contains(current.Id))changes=true;
+        Info();
+    }
+
+    void CancelDraft(){
+        var draft=current;
+        if(draft==null||!drafts.Contains(draft.Id))return;
+        if(db.Clients.Records.Any(c=>c.ParentId==draft.Id||c.Links.Any(l=>l.TargetId==draft.Id)))
+            throw new InvalidOperationException("ჯერ შეცვალეთ ქვეკლიენტების მშობელი ან წაშალეთ კავშირები.");
+        using var question=new DecisionDialog("ახალი კლიენტი","გაუქმდეს ახალი კლიენტი?",draft.ToString(),"არ შეინახო","delete");
+        if(question.ShowDialog(this)!=DialogResult.Yes)return;
+        drafts.Remove(draft.Id);db.Clients.Records.Remove(draft);
+        Reveal(db.Clients.Records.Find(x=>x.Id==draft.ParentId)??db.Clients.Records.FirstOrDefault());
+    }
     bool ConfirmPendingChanges(){
         if(!dirty)return true;
         using var question=new DecisionDialog("ცვლილებები","შევინახოთ ცვლილებები?",folder??"", "შენახვა","disk",true);
@@ -135,7 +156,7 @@ internal sealed partial class DirectoryForm : Form
         var migrated=loaded.Clients.Records.Where(Upgrade).ToList();
         foreach(var row in migrated)row.UpdatedUtc=DateTime.UtcNow;
         var selected=folder==path?current?.Id:null;
-        db=loaded;folder=path;dirty=migrated.Count>0;current=null;
+        db=loaded;folder=path;drafts.Clear();changes=migrated.Count>0;current=null;
         if(selected==null){expanded.Clear();previous=null;search.Clear();}
         SelectEntity(db.Clients.Records.Find(x=>x.Id==selected)??db.Clients.Records.OrderBy(x=>x.Name).FirstOrDefault());Rebuild();
         if(dirty)status.Text="კონტაქტები გარდაიქმნა • შეამოწმეთ და შეინახეთ • "+path;
@@ -144,10 +165,10 @@ internal sealed partial class DirectoryForm : Form
         if(folder==null)Open();if(folder==null)return;
         var now=DateTime.UtcNow;
         var c=new Client{Id=Guid.NewGuid(),CreatedUtc=now,UpdatedUtc=now,ParentId=owner};
-        db.Clients.Records.Add(c);search.Clear();mode.SelectedIndex=0;SelectEntity(c);Touch();Rebuild();tabs.SelectedIndex=0;legal.Focus();legal.SelectAll();
+        drafts.Add(c.Id);db.Clients.Records.Add(c);search.Clear();mode.SelectedIndex=0;SelectEntity(c);Touch();Rebuild();tabs.SelectedIndex=0;legal.Focus();legal.SelectAll();
     }
     void Save(){
-        if(folder==null)return;
+        if(folder==null||!dirty)return;
         var id=current?.Id;
         var incomplete=db.Clients.Records.Find(c=>string.IsNullOrWhiteSpace(c.Name)||string.IsNullOrWhiteSpace(c.TaxId));
         if(incomplete!=null){
@@ -163,7 +184,7 @@ internal sealed partial class DirectoryForm : Form
         }
         var source=Path.Combine(folder,"Clients.xml");
         if(File.Exists(source)){var backup=Path.Combine(folder,".clients-backup");Directory.CreateDirectory(backup);File.Copy(source,Path.Combine(backup,"Clients.xml"),true);var cat=Path.Combine(folder,DirectoryStore.CategoryFile);if(File.Exists(cat))File.Copy(cat,Path.Combine(backup,DirectoryStore.CategoryFile),true);}
-        db.Save(folder);dirty=false;SelectEntity(db.Clients.Records.Find(c=>c.Id==id));Rebuild();
+        db.Save(folder);drafts.Clear();changes=false;SelectEntity(db.Clients.Records.Find(c=>c.Id==id));Rebuild();
     }
     protected override bool ProcessCmdKey(ref Message msg,Keys key){
         if(key==(Keys.Control|Keys.S)){Run(Save);return true;}

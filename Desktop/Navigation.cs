@@ -172,9 +172,11 @@ internal sealed partial class DirectoryForm
             if(string.IsNullOrWhiteSpace(label.Text)||db.Categories.Records.Any(x=>x!=category&&x.Label.Equals(label.Text.Trim(),StringComparison.OrdinalIgnoreCase)))
                 throw new InvalidDataException("შეიყვანეთ უნიკალური სახელი.");
         }))return;
-        if(category==null){category=new Category{Id=Guid.NewGuid()};db.Categories.Records.Add(category);}
+        if(category==null){
+            category=new Category{Id=Guid.NewGuid()};db.Categories.Records.Add(category);
+        }
         category.Label=label.Text.Trim();category.Color=$"{color.BackColor.R},{color.BackColor.G},{color.BackColor.B}";
-        category.UpdatedUtc=DateTime.UtcNow;dirty=true;SelectEntity(current);Rebuild();
+        category.UpdatedUtc=DateTime.UtcNow;changes=true;SelectEntity(current);Rebuild();
     }
     DecisionDialog PreviewName(string id,string original,string found)=>new("RS.ge","გამოვიყენოთ მოძიებული დასახელება?",
         $"ს/კ   {id}"+Environment.NewLine+"ახლა   "+original+Environment.NewLine+"RS.ge   "+found,"გამოყენება","magnifier");
