@@ -57,7 +57,7 @@ internal sealed partial class DirectoryForm
         Large("განახლება","arrow_refresh","F5",Reload);
         discardDraft=Large("ახლის გაუქმება","delete","",CancelDraft);
         discardDraft.Alignment=ToolStripItemAlignment.Right;
-        file.DropDownOpening+=(_,_)=>file.DropDownItems[1].Enabled=dirty;
+        file.DropDownOpening+=(_,_)=>file.DropDownItems[1].Enabled=dirty||editingField!=null;
         client.DropDownOpening+=(_,_)=>client.DropDownItems[1].Enabled=current!=null;
         var foot=new StatusStrip{Renderer=Office.Renderer,Font=Office.Toolbar};
         state.Image=Art.Icon("disk");

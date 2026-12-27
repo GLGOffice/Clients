@@ -145,6 +145,8 @@ internal sealed partial class DirectoryForm
             focus??=firstMatch;
             tree.SelectedNode=focus;
             focus?.EnsureVisible();
+            if(focus?.Parent is SectionNode group && tree.TopNode==focus && group.FirstNode==focus)
+                tree.TopNode=group;
         }finally{tree.EndUpdate();loading=false;Info();}
         Visit(tree.SelectedNode);
     }

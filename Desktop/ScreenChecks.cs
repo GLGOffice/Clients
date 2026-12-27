@@ -65,7 +65,10 @@ internal sealed partial class DirectoryForm
         }
         Show();
         Capture(this,"-Start");
-        DialogShot("-Keyboard",ShowGuide);
+        DialogShot("-Keyboard",ShowGuide,dialog=>{
+            var legend=dialog.Controls.OfType<ListView>().Single();
+            Check(legend.Items[legend.Items.Count-1].Bounds.Bottom<=legend.ClientSize.Height,"Keyboard guide shows last row");
+        });
         var initial=Size;
         Size=MinimumSize;Application.DoEvents();
         var split=Controls.OfType<SplitContainer>().Single();
@@ -257,6 +260,18 @@ internal sealed partial class DirectoryForm
         tree.Focus();Application.DoEvents();
         Check(root.TradeName=="Still pending"&&!inline.Visible,"Valid focus change commits");
         identity.Trader.PerformClick();inline.Input.Text="New brand";FinishField(true);
+        var label=InlineField.From(root,root.Phones[0],0)!;
+        bool duplicateBlocked=false;
+        try{label.Apply(root.Phones[1].Label);}catch(InvalidDataException){duplicateBlocked=true;}
+        Check(duplicateBlocked&&root.Phones[0].Label==label.Original,"Duplicate contact labels");
+        Check(InlineField.From(root,root.Locations[0],1)==null,"Structured address remains in dialog");
+        for(int change=0;change<2;change++){
+            ChooseTags(identity.Trader);
+            var menu=categoryMenu!;
+            var option=menu.Items.OfType<ToolStripMenuItem>().First(x=>x.Text==db.Categories.Records[2].Label);
+            option.PerformClick();menu.Close();Application.DoEvents();
+            Check(root.CategoryIds.Contains(db.Categories.Records[2].Id)==(change==0),"Tag membership toggled");
+        }
         var temp=Directory.CreateTempSubdirectory("GLGOffice-Clients-");
         try{
             folder=temp.FullName;

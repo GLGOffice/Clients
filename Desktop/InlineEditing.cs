@@ -29,6 +29,11 @@ internal sealed class FieldEditor : Panel
     internal void Message(string error)
     {
         problem.Text=error;
+        if(error!=""){
+            var available=new Size(Math.Max(1,ClientSize.Width-Padding.Horizontal),int.MaxValue);
+            problem.Height=Math.Max(LogicalToDeviceUnits(24),TextRenderer.MeasureText(error,problem.Font,
+                available,TextFormatFlags.WordBreak).Height+LogicalToDeviceUnits(4));
+        }
         problem.Visible=error!="";
         Height=Input.PreferredHeight+Padding.Vertical+2+(error==""?0:problem.Height);
         if(Parent!=null && Bottom>Parent.ClientSize.Height)Top=Math.Max(0,Parent.ClientSize.Height-Height);
@@ -67,6 +72,12 @@ internal sealed partial class DirectoryForm
         foreach(var list in lists.Prepend(summary)){
             list.ColumnWidthChanged+=(_,_)=>Reposition();
             list.SizeChanged+=(_,_)=>Reposition();
+            list.MouseWheel+=(_,_)=>{
+                if(editingOrigin==list&&editingField!=null)BeginInvoke(new Action(()=>{
+                    if(editingOrigin!=list||list.SelectedItems.Count==0)return;
+                    list.SelectedItems[0].EnsureVisible();Reposition();
+                }));
+            };
         }
         // Keep the original value when validation fails, including on navigation.
         inline.Validating+=(_,e)=>{if(editingField!=null)e.Cancel=!FinishField(true,false);};

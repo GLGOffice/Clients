@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.0-beta.8
+
+- Add a classic blue WinForms command bar, raised controls, gold selection, grouped column headers and larger FatCow icons.
+- Edit client identity and individual contact fields in place. F2, Enter and Esc work alongside the full dialogs. Invalid edits stay visible for correction.
+- Render shared category colors on shaded 16 and 32 px tag icons. Assign categories from the record, preview colors and show named tags in tree details.
+- Show text and status dots for client and taxpayer state. Add a collapsible contact pane with copy actions and contextual navigation badges.
+- Add F1 keyboard help and Windows checks covering tag rendering, overflow, keyboard editing, validation, cancelling and persistence.
+- Keep the V1 XML contracts and invoice-owned prices unchanged.
+
 ## 1.0.0-beta.7
 
 - Give the directory and selected client separate pane headers. Browse the client name, tax ID, brand, taxpayer status and categories before opening the editor with F2.

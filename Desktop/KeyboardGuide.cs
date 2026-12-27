@@ -5,7 +5,7 @@ internal sealed class KeyboardGuide : Form
     {
         Text="GLGOffice  —  დახმარება";Icon=Office.AppIcon;
         Font=Office.Body;AutoScaleMode=AutoScaleMode.Dpi;BackColor=Office.PanelColor;
-        ClientSize=new Size(620,514);MinimumSize=new Size(562,380);
+        ClientSize=new Size(620,540);MinimumSize=new Size(562,380);
         StartPosition=FormStartPosition.CenterParent;MinimizeBox=false;ShowInTaskbar=false;
         var (header,_)=Band.Caption("მუშაობა კლიენტებთან","book_open");
         var note=new Label{
