@@ -2,33 +2,6 @@ using GLGOffice.Clients;
 using PhoneNumbers;
 using Address=GLGOffice.Clients.Location;
 
-internal sealed class EntryDialog:Form
-{
-    readonly TableLayoutPanel table=new(){Dock=DockStyle.Fill,ColumnCount=2,AutoScroll=true,Padding=new Padding(8)};
-    readonly Button ok=new(){Text="გამოყენება",Width=130,Height=32,Image=Art.Icon("disk"),TextImageRelation=TextImageRelation.ImageBeforeText};
-    public EntryDialog(string title)
-    {
-        Text=title;StartPosition=FormStartPosition.CenterParent;ClientSize=new(555,230);
-        table.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,150));table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
-        var buttons=new FlowLayoutPanel{FlowDirection=FlowDirection.RightToLeft,Height=44,Dock=DockStyle.Bottom};
-        var cancel=new Button{Text="გაუქმება",DialogResult=DialogResult.Cancel,Width=108,Height=32};
-        buttons.Controls.AddRange([cancel,ok]);AcceptButton=ok;CancelButton=cancel;Controls.AddRange([table,buttons]);
-    }
-    public void Row(string name,Control field)
-    {
-        int i=table.RowCount++;table.RowStyles.Add(new RowStyle(SizeType.Absolute,36));
-        table.Controls.Add(new Label{Text=name,AutoSize=true,Anchor=AnchorStyles.Left},0,i);
-        field.AccessibleName=name;field.Dock=DockStyle.Fill;table.Controls.Add(field,1,i);
-        ClientSize=new Size(555,Math.Min(620,100+table.RowCount*36));
-    }
-    public TextBox Field(string name,string? text){
-        var field=new TextBox{Text=text??""};Row(name,field);return field;
-    }
-    public bool Accept(Form owner,Action validate){
-        ok.Click+=(_,_)=>{try{validate();DialogResult=DialogResult.OK;}catch(Exception e){MessageBox.Show(this,e.Message,Text);}};
-        return ShowDialog(owner)==DialogResult.OK;
-    }
-}
 internal sealed partial class DirectoryForm
 {
     static readonly PhoneNumberUtil PhoneUtil=PhoneNumberUtil.GetInstance();

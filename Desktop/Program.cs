@@ -92,9 +92,9 @@ internal sealed partial class DirectoryForm : Form
             if(loading||current==null)return;
             var id=((Category)categories.Items[e.Index].Tag!).Id;
             current.CategoryIds.Remove(id);if(e.NewValue==CheckState.Checked)current.CategoryIds.Add(id);
-            Touch();BeginInvoke(new Action(Rebuild));
+            Touch();BeginInvoke(new Action(()=>Rebuild()));
         };
-        foreach(var t in new[]{legal,vat,trade})t.Leave+=(_,_)=>{if(!loading&&dirty)BeginInvoke(new Action(Rebuild));};
+        foreach(var t in new[]{legal,vat,trade})t.Leave+=(_,_)=>{if(!loading&&dirty)BeginInvoke(new Action(()=>Rebuild()));};
         FormClosing+=(_,e)=>{if(!Discard())e.Cancel=true;else request?.Cancel();};
         Rebuild();
     }

@@ -43,6 +43,7 @@ internal sealed class DirectoryTree : TreeView
 {
     Font? strong;
     DetailMode detail;
+    [System.ComponentModel.DefaultValue(DetailMode.Contacts)]
     internal DetailMode Detail {
         get => detail;
         set {
