@@ -87,7 +87,8 @@ internal sealed partial class DirectoryForm
         var lens=new PictureBox{Image=Art.Icon("magnifier"),Width=25,Dock=DockStyle.Left,SizeMode=PictureBoxSizeMode.CenterImage};
         search.Dock=DockStyle.Fill;
         search.PlaceholderText="სახელი, ს/კ, კონტაქტი…";
-        find.Controls.AddRange([search,clear,lens]);
+        var prompt=new Label{Text="ძებნა",ForeColor=Office.Ink,Dock=DockStyle.Left,Width=51,TextAlign=ContentAlignment.MiddleLeft};
+        find.Controls.AddRange([search,clear,prompt,lens]);
         var groupBar=new Panel{Dock=DockStyle.Top,Height=32,Padding=new Padding(8,2,7,4)};
         mode.Dock=DockStyle.Fill;
         groupBar.Controls.AddRange([mode,new Label{Text="დაჯგუფება",Dock=DockStyle.Left,TextAlign=ContentAlignment.MiddleLeft,Width=95,ForeColor=Office.Ink}]);
@@ -112,7 +113,8 @@ internal sealed partial class DirectoryForm
             options.DropDownItems.Add(item);
         }
         options.Alignment=ToolStripItemAlignment.Right;nav.Items.Add(options);
-        box.Controls.AddRange([tree,nav,level,groupBar,find,heading]);
+        box.Controls.AddRange([tree,contactPane,nav,level,groupBar,find,heading]);
+        SetupPane(box);
         var popup=new ContextMenuStrip();
         popup.Items.Add("ქვეკლიენტის დამატება",Art.Icon("user_add"),(_,_)=>Run(()=>{if(current!=null)Add(current.Id);}));
         popup.Items.Add("იერარქიაში ჩვენება",Art.Icon("group"),(_,_)=>Locate());

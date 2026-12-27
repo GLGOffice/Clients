@@ -63,7 +63,11 @@ internal sealed partial class DirectoryForm
         inline.Validating+=(_,e)=>{if(editingField!=null)e.Cancel=!FinishField(true,false);};
         tree.BeforeSelect+=(_,e)=>{if(!loading&&editingField!=null)e.Cancel=!FinishField(true,false);};
         tabs.Selecting+=(_,e)=>{if(editingField!=null)e.Cancel=!FinishField(true,false);};
-        inline.Input.TextChanged+=(_,_)=>{if(editingField!=null)saveButton.Enabled=true;};
+        inline.Input.TextChanged+=(_,_)=>{
+            if(editingField==null)return;
+            saveButton.Enabled=true;
+            status.Text=editingField.Title+"    •    Enter  გამოყენება       Esc  გაუქმება";
+        };
         recordTitle.Cursor=Cursors.IBeam;
         recordTitle.Click+=(_,_)=>{if(current!=null&&!identityEditor.Visible)StartField(recordTitle,InlineField.Name(current));};
         identity.TaxId.Click+=(_,_)=>{if(current!=null)StartField(identity.TaxId,InlineField.Id(current,db.Clients.Records));};

@@ -17,6 +17,17 @@ internal sealed partial class DirectoryForm
             screen.Refresh();
             using var image=new Bitmap(screen.Width,screen.Height);
             screen.DrawToBitmap(image,new Rectangle(Point.Empty,screen.Size));
+            // WM_PRINT paints overlapping child windows in reverse order. Verify
+            // actual window stacking, then capture the top control at its live bounds.
+            if(screen is DirectoryForm app&&app.inline.Visible){
+                var field=app.inline;
+                var middle=new Point(field.Left+field.Width/2,field.Top+field.Height/2);
+                Check(app.editor.GetChildAtPoint(middle)==field,"Inline field must be the foremost control");
+                Check(app.editor.ClientRectangle.Contains(field.Bounds),"Editor fits the client pane");
+                var rect=app.editor.RectangleToScreen(field.Bounds);
+                rect.Offset(-app.Left,-app.Top);
+                field.DrawToBitmap(image,rect);
+            }
             image.Save("Clients"+name+".png",ImageFormat.Png);
         }
         void PageShot(int view,int page,DetailMode detail,string name){
@@ -143,6 +154,8 @@ internal sealed partial class DirectoryForm
         members.Items[0].Selected=true;OpenMember();Check(current==root&&editor.Visible,"Open group member");
         level.SelectedIndex=2;
         PageShot(5,-1,DetailMode.Tags,"-Tags");
+        Reveal(west);Capture(this,"-Archived");
+        Reveal(root);
         PageShot(2,1,DetailMode.Email,"-Location");
         PageShot(3,3,DetailMode.Dates,"-Created");
         PageShot(4,0,DetailMode.Address,"-Modified");
@@ -216,6 +229,7 @@ internal sealed partial class DirectoryForm
         Check(FinishField(true)&&root.Phones[0].Value=="+995555123457","Inline normalized phone");
         identity.Trader.PerformClick();inline.Input.Text="New brand";
         Check(FinishField(true)&&root.TradeName=="New brand"&&trade.Text==root.TradeName,"Commit and rebind brand");
+        Check(recordState.Text=="შეცვლილი","Change badge");
         var temp=Directory.CreateTempSubdirectory("GLGOffice-Clients-");
         try{
             folder=temp.FullName;
