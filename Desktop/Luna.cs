@@ -151,6 +151,11 @@ internal class RaisedButton : Button
         var g=e.Graphics;var r=ClientRectangle;
         int Px(int n)=>LogicalToDeviceUnits(n);
         bool hot=Enabled&&(over||Focused);
+        if(Quiet&&!hot&&Tint is Color highlight){
+            Luna.Shine(g,r,Luna.Mix(Color.White,highlight,22),Luna.Mix(Color.White,highlight,42),
+                Luna.Mix(Color.White,highlight,58),Luna.Mix(Color.White,highlight,33));
+            Luna.Rim(g,r,Luna.Mix(highlight,Office.Ink,20));
+        }
         if(hot||!Quiet){
             Color rim;
             if(hot){

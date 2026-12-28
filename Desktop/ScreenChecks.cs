@@ -147,6 +147,15 @@ internal sealed partial class DirectoryForm
         browser.FocusSearch();browser.Search.Text="billing@";
         Check(browser.Results.Items.Count==1&&browser.Selected?.Email==root.Emails[1]&&browser.Selected.MatchedField==FindField.Email,"Show actual secondary email");
         Capture(this,"-DirectoryFind");
+        if(!Office.Contrast){
+            var preview=browser.Results.Parent!.Controls.OfType<DirectoryPreview>().Single();
+            var matchButton=preview.Controls.OfType<TableLayoutPanel>().Single().Controls.OfType<RaisedButton>()
+                .Single(b=>b.Text=="billing@example.org");
+            using var sample=new Bitmap(matchButton.Width,matchButton.Height);
+            matchButton.DrawToBitmap(sample,matchButton.ClientRectangle);
+            var shade=sample.GetPixel(sample.Width-12,sample.Height*2/3);
+            Check(shade.R-shade.B>30,"Visible highlight for matching secondary email");
+        }
         DisplayCard();Check(current==root&&editor.Visible,"Directory opens selected card");
         DisplayDirectory();Check(browser.Search.Text=="billing@"&&browser.Selected?.Client==root,"Back to results");
         browser.Search.Text="not-a-client";

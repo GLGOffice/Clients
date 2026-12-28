@@ -60,7 +60,8 @@ internal sealed class DirectoryPreview : Panel
         void Set(int index,FindField field,string? raw,string? text,string detail){
             var button=(RaisedButton)values[index];
             bool matched=row.MatchedField==field;
-            button.BackColor=matched&&!Office.Contrast?Color.FromArgb(255,239,188):Office.Paper;
+            button.Tint=matched?Color.FromArgb(255,206,95):null;
+            button.Invalidate();
             button.AccessibleName=(matched?"ნაპოვნია • ":"")+(text??"—");
             button.Enabled=!string.IsNullOrWhiteSpace(raw);button.Tag=raw;
             button.Text=button.Enabled?text:"—";
