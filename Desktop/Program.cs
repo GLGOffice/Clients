@@ -182,6 +182,7 @@ internal sealed partial class DirectoryForm : Form
         if(selected==null){expanded.Clear();previous=null;search.Clear();}
         SelectEntity(db.Clients.Records.Find(x=>x.Id==selected)??db.Clients.Records.OrderBy(x=>x.Name).FirstOrDefault());Rebuild();
         if(browser.Visible)browser.Bind(db,selected,changing);
+        else if(changing)resetDirectoryOnShow=true;
         if(dirty)status.Text="კონტაქტები გარდაიქმნა • შეამოწმეთ და შეინახეთ • "+path;
     }
     void Add(Guid? owner){
@@ -217,6 +218,7 @@ internal sealed partial class DirectoryForm : Form
         if(key==Keys.F8){Run(DisplayDirectory);return true;}
         if(key==Keys.F11){Run(()=>DisplayCard());return true;}
         if(browser.Visible){
+            if(key==(Keys.Alt|Keys.Left)){HideDirectory();tree.Focus();return true;}
             if(key==Keys.F2||key==(Keys.Alt|Keys.F2)){Run(()=>DisplayCard(true));return true;}
             if(key==Keys.F6){browser.SwitchPane();return true;}
             if(key==(Keys.Alt|Keys.P)){browser.TogglePreview();return true;}

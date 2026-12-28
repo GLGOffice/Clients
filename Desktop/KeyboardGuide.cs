@@ -5,7 +5,7 @@ internal sealed class KeyboardGuide : Form
     {
         Text="GLGOffice  —  დახმარება";Icon=Office.AppIcon;
         Font=Office.Body;AutoScaleMode=AutoScaleMode.Dpi;BackColor=Office.PanelColor;
-        ClientSize=new Size(640,594);MinimumSize=new Size(562,380);
+        ClientSize=new Size(642,619);MinimumSize=new Size(562,380);
         StartPosition=FormStartPosition.CenterParent;MinimizeBox=false;ShowInTaskbar=false;
         var (header,_)=Band.Caption("მუშაობა კლიენტებთან","book_open");
         var note=new Label{
@@ -31,6 +31,7 @@ internal sealed class KeyboardGuide : Form
         Key("group","Ctrl+H","არჩეული კლიენტის ჩვენება იერარქიაში");
         Key("application_view_list","F6","გადასვლა სიასა და ჩანაწერს შორის");
         Key("application_view_list","F8  /  F11","ცნობარი  /  კლიენტის ბარათი");
+        Key("book_open","Alt+Left","ცნობარიდან წინა ხედზე დაბრუნება");
         Key("application_form_edit","Alt+P","დეტალების ჩვენება ან დამალვა ცნობარში");
         Key("pencil","F2","არჩეული ველის ან კლიენტის შეცვლა");
         Key("application_edit","Alt+F2","კლიენტის დასახელების შეცვლა");

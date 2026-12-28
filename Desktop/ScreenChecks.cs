@@ -145,12 +145,15 @@ internal sealed partial class DirectoryForm
         Check(browser.Results.Items.Count==2&&browser.Selected?.City=="ბათუმი","Include secondary city only once");
         browser.Choose("all");browser.Field.SelectedIndex=(int)FindField.Email;
         browser.FocusSearch();browser.Search.Text="billing@";
-        Check(browser.Results.Items.Count==1&&browser.Selected?.Email==root.Emails[1],"Show actual secondary email");
+        Check(browser.Results.Items.Count==1&&browser.Selected?.Email==root.Emails[1]&&browser.Selected.MatchedField==FindField.Email,"Show actual secondary email");
         Capture(this,"-DirectoryFind");
         DisplayCard();Check(current==root&&editor.Visible,"Directory opens selected card");
         DisplayDirectory();Check(browser.Search.Text=="billing@"&&browser.Selected?.Client==root,"Back to results");
         browser.Search.Text="not-a-client";
         Check(browser.Selected==null&&!childButton.Enabled&&!showCard.Enabled,"Empty list never targets previous client");
+        var navigationMessage=new Message();
+        Check(ProcessCmdKey(ref navigationMessage,Keys.Alt|Keys.Left)&&!browser.Visible&&current==root,"Return without activating an empty selection");
+        Check(ProcessCmdKey(ref navigationMessage,Keys.F8)&&browser.Visible&&browser.Selected==null,"F8 restores filter");
         browser.Field.SelectedIndex=(int)FindField.Phone;
         browser.Search.Text="+1 (202) 555-0123";
         Check(browser.Selected?.Phone==root.Phones[1],"Formatted secondary phone");
@@ -335,12 +338,21 @@ internal sealed partial class DirectoryForm
         }
         var temp=Directory.CreateTempSubdirectory("GLGOffice-Clients-");
         try{
+            DisplayDirectory();
+            browser.Field.SelectedIndex=(int)FindField.Person;browser.Search.Text="მარიამი";
+            Check(browser.Selected?.Email==root.Emails[1],"Search secondary contact person");
+            DisplayCard();
             folder=temp.FullName;
             Save();
             LoadFolder(temp.FullName);
             Check(!dirty&&current?.Id==root.Id&&current.Phones[1].IsPrimary&&current.Phones[0].Value=="+995555123457"&&current.TradeName=="New brand"&&current.CategoryIds.Count==2,"Save and reopen");
             Size=MinimumSize;Application.DoEvents();
             Check(split.Panel2.Right<=split.ClientSize.Width&&tabs.GetTabRect(tabs.TabCount-1).Right<=tabs.Width,"Minimum editor width");
+            var other=Directory.CreateDirectory(Path.Combine(temp.FullName,"empty"));
+            LoadFolder(other.FullName);DisplayDirectory();
+            Check(browser.Search.TextLength==0&&browser.Field.SelectedIndex==0&&browser.Selected==null,"Do not carry filters to another directory");
+            LoadFolder(temp.FullName);
+            Check(browser.Results.Items.Count==6&&browser.Selected!=null,"Reopen populated directory");
         }finally{temp.Delete(true);}
     }
 }

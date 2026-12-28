@@ -57,20 +57,23 @@ internal sealed class DirectoryPreview : Panel
         else if(changed)state.Display("შეცვლილი",Luna.Amber);
         else state.Display("აქტიური",Luna.Green);
 
-        void Set(int index,string? raw,string? text,string detail){
-            var button=values[index];
+        void Set(int index,FindField field,string? raw,string? text,string detail){
+            var button=(RaisedButton)values[index];
+            bool matched=row.MatchedField==field;
+            button.BackColor=matched&&!Office.Contrast?Color.FromArgb(255,239,188):Office.Paper;
+            button.AccessibleName=(matched?"ნაპოვნია • ":"")+(text??"—");
             button.Enabled=!string.IsNullOrWhiteSpace(raw);button.Tag=raw;
-            button.Text=button.AccessibleName=button.Enabled?text:"—";
+            button.Text=button.Enabled?text:"—";
             labels[index].Text=detail;
             tips.SetToolTip(button,button.Enabled?"კოპირება  •  "+raw:"");
         }
         static string Details(Contact? c)=>c==null?"":string.Join("  ·  ",
             new[]{c.Label,c.Person,c.IsPrimary?"მთავარი":null}.Where(x=>!string.IsNullOrWhiteSpace(x)));
-        Set(0,client.TaxId,client.TaxId,client.IsTaxPayer switch{true=>"გადასახადის გადამხდელი",false=>"არ არის გადამხდელი",_=>""});
-        Set(1,row.Phone?.Value,row.Number,Details(row.Phone));
-        Set(2,row.Email?.Value,row.Email?.Value,Details(row.Email));
+        Set(0,FindField.TaxId,client.TaxId,client.TaxId,client.IsTaxPayer switch{true=>"გადასახადის გადამხდელი",false=>"არ არის გადამხდელი",_=>""});
+        Set(1,FindField.Phone,row.Phone?.Value,row.Number,Details(row.Phone));
+        Set(2,FindField.Email,row.Email?.Value,row.Email?.Value,Details(row.Email));
         string? address=row.Address?.Value??client.Address??client.City;
-        Set(3,address,address,Details(row.Address));
+        Set(3,FindField.Address,address,address,Details(row.Address));
 
         categories.SuspendLayout();
         ClearTags();

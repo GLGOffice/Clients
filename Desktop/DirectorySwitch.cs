@@ -5,6 +5,7 @@ internal sealed partial class DirectoryForm
     readonly DirectoryBrowser browser=new();
     SplitContainer detailSplit=null!;
     ToolStripButton showList=null!,showCard=null!;
+    bool resetDirectoryOnShow;
     Client? CommandClient=>browser.Visible?browser.Selected?.Client:current;
 
     void DisplayDirectory()
@@ -14,7 +15,8 @@ internal sealed partial class DirectoryForm
         if(folder==null)return;
         request?.Cancel();
         detailSplit.Visible=false;browser.Visible=true;
-        browser.Bind(db,current?.Id,false);
+        browser.Bind(db,current?.Id,resetDirectoryOnShow);
+        resetDirectoryOnShow=false;
         browser.FocusResults();
     }
 

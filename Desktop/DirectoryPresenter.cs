@@ -4,7 +4,7 @@ using System.Globalization;
 // A row is a view of one client, never an extra record per phone, tag or address.
 internal enum FindField { All, Name, TaxId, Phone, Email, Address, Person, Category, Metadata }
 internal sealed record DirectoryRow(Client Client,Category[] Categories,string Parent,string Initial,
-    Contact? Phone,Contact? Email,Location? Address,string Match="")
+    Contact? Phone,Contact? Email,Location? Address,string Match="",FindField? MatchedField=null)
 {
     internal string City=>Address?.City??Client.City??"";
     internal string Number=>Phone==null?"":DirectoryForm.PhoneText(Phone.Value);
@@ -107,23 +107,23 @@ internal sealed class DirectoryPresenter
         bool Has(string? value)=>value?.Contains(term,StringComparison.OrdinalIgnoreCase)==true;
         bool Look(FindField f)=>field==FindField.All||field==f;
         if(Look(FindField.Name)&&(Has(c.Name)||Has(c.TradeName)))return row;
-        if(Look(FindField.TaxId)&&Has(c.TaxId))return row;
+        if(Look(FindField.TaxId)&&Has(c.TaxId))return row with{MatchedField=FindField.TaxId};
         if(Look(FindField.Phone)&&c.Phones.Find(p=>Has(p.Value)||(digits.Length>0&&p.Value.Contains(digits,StringComparison.Ordinal))) is {} phone)
-            return row with{Phone=phone,Match="ტელეფონი · "+phone.Label};
+            return row with{Phone=phone,MatchedField=FindField.Phone,Match="ტელეფონი · "+phone.Label};
         if(Look(FindField.Email)&&c.Emails.Find(p=>Has(p.Value)) is {} email)
-            return row with{Email=email,Match="ელფოსტა · "+email.Label};
+            return row with{Email=email,MatchedField=FindField.Email,Match="ელფოსტა · "+email.Label};
         if(Look(FindField.Address)){
             if(c.Locations.Find(x=>Has(x.Value)||Has(x.City)||Has(x.Street)||Has(x.Region)||Has(x.District)||
                 Has(x.Country)||Has(x.PostalCode)||Has(x.Building)||Has(x.Unit)) is {} address)
-                return row with{Address=address,Match="მისამართი · "+address.Label};
+                return row with{Address=address,MatchedField=FindField.Address,Match="მისამართი · "+address.Label};
             if(Has(c.City)||Has(c.Address))return row;
         }
         if(Look(FindField.Person)){
             var person=c.Phones.Concat(c.Emails).Concat(c.Locations).FirstOrDefault(x=>Has(x.Person));
             if(person!=null){
                 string match="პირი · "+person.Person;
-                if(person is Location location)return row with{Address=location,Match=match};
-                return c.Phones.Contains(person)?row with{Phone=person,Match=match}:row with{Email=person,Match=match};
+                if(person is Location location)return row with{Address=location,MatchedField=FindField.Address,Match=match};
+                return c.Phones.Contains(person)?row with{Phone=person,MatchedField=FindField.Phone,Match=match}:row with{Email=person,MatchedField=FindField.Email,Match=match};
             }
         }
         if(Look(FindField.Category)&&row.Categories.Any(t=>Has(t.Label)))return row;
