@@ -167,6 +167,8 @@ internal sealed partial class DirectoryForm
         browser.TogglePreview();Application.DoEvents();
         Check(browser.Results.Height>withPreview&&browser.Selected?.Client==root,"Collapse and preserve selection");
         browser.TogglePreview();Application.DoEvents();browser.FocusResults();
+        Check(browser.Results.SelectedItems[0].Bounds.Top>=0&&
+            browser.Results.SelectedItems[0].Bounds.Bottom<=browser.Results.ClientSize.Height,"Selection after resize");
         Capture(this,"-DirectorySmall");
         Size=initial;Application.DoEvents();
         var extraNames=new[]{"ალფა","ბაზარი","გამა","დელტა","ევროპა","ვიტრინა","ზღვა","თბილისი","ისარი","კოლხეთი","ლაზიკა","მარკეტი","ნიმუში","ოფისი","პროექტი","ჟურნალი","რიონი","სამგორი","ტესტი","უბანი","ფოთი","ქუთაისი","ღელე","ყუთი","შეკვეთა","ჩაი","ცენტრი","ძველი თბილისი","წყარო","ჭადარი","ხიდი","ჯგუფი","ჰორიზონტი"};
@@ -180,6 +182,7 @@ internal sealed partial class DirectoryForm
         }
         browser.Bind(db,branch.Id,true);browser.FocusResults();Application.DoEvents();
         Check(browser.Results.Items.Count==39&&browser.Selected?.Client==branch,"Long directory");
+        Check(browser.LettersVisible,"Georgian alphabet fits without opening the overflow menu");
         Capture(this,"-DirectoryIndex");
         browser.Jump("ჰ");Check(browser.Results.Items.Count==1,"Last Georgian letter");
         db.Clients.Records.RemoveRange(originalCount,extraNames.Length);

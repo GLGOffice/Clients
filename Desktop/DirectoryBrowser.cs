@@ -13,6 +13,10 @@ internal sealed class DirectoryBrowser : Panel
     internal readonly TextBox Search=new(){Dock=DockStyle.Fill,AccessibleName="ძებნა ცნობარში"};
     readonly ToolStrip index=new(){Renderer=Office.Renderer,GripStyle=ToolStripGripStyle.Hidden,Font=Office.Toolbar,
         Dock=DockStyle.Top,Padding=new Padding(4,1,4,1),AccessibleName="ანბანი"};
+    readonly ToolStrip extraIndex=new(){Renderer=Office.Renderer,GripStyle=ToolStripGripStyle.Hidden,Font=Office.Toolbar,
+        Dock=DockStyle.Top,Padding=new Padding(64,1,4,1),Visible=false,AccessibleName="ანბანის გაგრძელება"};
+    readonly List<ToolStripButton> letters=[];
+    internal bool LettersVisible=>letters.Count>0&&letters.All(b=>b.Placement==ToolStripItemPlacement.Main);
     readonly Label noResults=new(){BackColor=Office.Paper,ForeColor=Office.Subtle,Font=Office.Bold,TextAlign=ContentAlignment.MiddleCenter,
         Text="შედეგები ვერ მოიძებნა",Dock=DockStyle.Fill};
     readonly DirectoryPreview preview=new();
@@ -70,7 +74,8 @@ internal sealed class DirectoryBrowser : Panel
         searchBar.Controls.AddRange([query,Field,find,reset]);
         Office.Dress(Results);
         foreach(var name in DirectoryPresenter.Headings)Results.Columns.Add(name);
-        Results.Resize+=(_,_)=>FitColumns();
+        Results.Resize+=(_,_)=>LayoutResults();
+        index.SizeChanged+=(_,_)=>ArrangeLetters();
         Results.ColumnClick+=(_,e)=>SortBy(e.Column);
         Results.SelectedIndexChanged+=(_,_)=>{if(!binding)Preview();};
         Results.ItemActivate+=(_,_)=>ActivateSelection();
@@ -89,13 +94,15 @@ internal sealed class DirectoryBrowser : Panel
         };
         Groups.AfterSelect+=(_,e)=>{
             if(binding||e.Node==null)return;
-            if(e.Node.Tag is DirectoryScope scope){group=scope.Key;Filter();}
+            if(e.Node.Tag is DirectoryScope scope){
+                Groups.AccessibleDescription=e.Node.ToolTipText;group=scope.Key;Filter();
+            }
         };
 
         allLetters.Click+=(_,_)=>Jump("");
         preview.CopyRequested+=value=>CopyRequested?.Invoke(value);
         preview.TagRequested+=id=>Choose("tag/"+id);
-        right.Controls.AddRange([Results,noResults,preview,index,searchBar,caption]);
+        right.Controls.AddRange([Results,noResults,preview,extraIndex,index,searchBar,caption]);
         split.SizeChanged+=(_,_)=>{
             int limit=split.ClientSize.Width-split.Panel2MinSize-split.SplitterWidth;
             if(limit>=split.Panel1MinSize&&split.SplitterDistance>limit)split.SplitterDistance=limit;
@@ -122,12 +129,41 @@ internal sealed class DirectoryBrowser : Panel
         TextRenderer.DrawText(g,e.Node.Text,groupHeader?Office.Bold:Office.Toolbar,area,Office.Ink,align|TextFormatFlags.EndEllipsis);
         if(selected&&Groups.Focused)ControlPaint.DrawFocusRectangle(g,Rectangle.Inflate(r,-1,-1));
     }
+    // Use a second strip before resorting to the system overflow menu.
+    bool arranging,resizePending;
+    void ArrangeLetters(){
+        if(arranging||index.Width<1)return;
+        int free=index.Width-order.Width-togglePreview.Width-allLetters.Width-LogicalToDeviceUnits(42);
+        int first=Math.Min(letters.Count,Math.Max(1,free/LogicalToDeviceUnits(25)));
+        if(index.Items.Count==4+first&&extraIndex.Items.Count==letters.Count-first)return;
+        arranging=true;index.SuspendLayout();extraIndex.SuspendLayout();
+        try{
+            while(index.Items.Count>4)index.Items.RemoveAt(4);
+            extraIndex.Items.Clear();
+            for(int i=0;i<letters.Count;i++)(i<first?index:extraIndex).Items.Add(letters[i]);
+            extraIndex.Visible=letters.Count>first;
+        }finally{extraIndex.ResumeLayout();index.ResumeLayout();arranging=false;}
+    }
+    void LayoutResults(){
+        if(resizePending||!IsHandleCreated||!Visible)return;
+        resizePending=true;
+        BeginInvoke(new Action(()=>{
+            resizePending=false;
+            if(!Visible||Results.IsDisposed)return;
+            FitColumns();
+            if(Results.SelectedItems.Count>0)Results.SelectedItems[0].EnsureVisible();
+        }));
+    }
     void FitColumns(){
         if(Results.Columns.Count<5)return;
         int w=Math.Max(LogicalToDeviceUnits(600),Results.ClientSize.Width-LogicalToDeviceUnits(6));
         int[] parts=[27,13,15,20];
-        for(int i=0;i<parts.Length;i++)Results.Columns[i].Width=w*parts[i]/100;
-        Results.Columns[4].Width=w-parts.Sum(p=>w*p/100);
+        for(int i=0;i<parts.Length;i++){
+            int size=w*parts[i]/100;
+            if(Results.Columns[i].Width!=size)Results.Columns[i].Width=size;
+        }
+        // Fit the last column to the remaining area after scrollbars settle.
+        Results.Columns[4].Width=-2;
     }
     internal void SortBy(int column){
         reverse=sort==column&&!reverse;sort=column;
@@ -195,19 +231,19 @@ internal sealed class DirectoryBrowser : Panel
             data=presenter.Find(group,(FindField)Field.SelectedIndex,Search.Text,"",sort,reverse);
         }
         if(rebuildIndex){
-            index.SuspendLayout();
-            while(index.Items.Count>4){
-                var old=index.Items[4];index.Items.RemoveAt(4);old.Dispose();
-            }
+            arranging=true;index.SuspendLayout();extraIndex.SuspendLayout();
+            foreach(var old in letters)old.Dispose();
+            letters.Clear();extraIndex.Visible=false;
             foreach(string key in data.Initials){
                 var jump=new ToolStripButton(key){Tag=key,AccessibleName="სახელი იწყება  "+key,
-                    Padding=new Padding(3,0,3,0),Font=Office.Bold};
-                jump.Click+=(_,_)=>Jump(key);index.Items.Add(jump);
+                    AutoSize=false,Size=new Size(LogicalToDeviceUnits(24),LogicalToDeviceUnits(22)),Margin=Padding.Empty,
+                    Font=Office.Bold};
+                jump.Click+=(_,_)=>Jump(key);letters.Add(jump);
             }
-            index.ResumeLayout();
+            extraIndex.ResumeLayout();index.ResumeLayout();arranging=false;ArrangeLetters();
         }
-        foreach(var button in index.Items.OfType<ToolStripButton>())
-            if(button!=togglePreview)button.Checked=(button.Tag as string??"")==letter;
+        allLetters.Checked=letter=="";
+        foreach(var button in letters)button.Checked=(button.Tag as string)==letter;
         for(int i=0;i<order.DropDownItems.Count;i++){
             var item=(ToolStripMenuItem)order.DropDownItems[i];
             item.Checked=i==sort;
@@ -238,7 +274,7 @@ internal sealed class DirectoryBrowser : Panel
                 picked.Selected=picked.Focused=true;
             }
         }finally{Results.EndUpdate();binding=false;}
-        FitColumns();
+        FitColumns();LayoutResults();
         if(Results.SelectedItems.Count>0)Results.SelectedItems[0].EnsureVisible();
         Preview();
     }
@@ -251,7 +287,7 @@ internal sealed class DirectoryBrowser : Panel
         var row=togglePreview.Checked?Selected:null;
         preview.ShowRow(row,row!=null&&IsDraft?.Invoke(row.Client.Id)==true,row!=null&&IsChanged?.Invoke(row.Client.Id)==true);
     }
-    internal void TogglePreview()=>togglePreview.PerformClick();
+    internal void TogglePreview(){togglePreview.PerformClick();LayoutResults();}
     void ActivateSelection(){if(Selected!=null)OpenRequested?.Invoke();}
     internal void FocusSearch(){Search.Focus();Search.SelectAll();}
     internal void FocusResults(){if(Selected==null)FocusSearch();else Results.Focus();}
