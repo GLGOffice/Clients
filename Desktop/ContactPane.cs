@@ -57,13 +57,17 @@ internal sealed class ContactPane : Panel
         }
         Height=title.Height+(open?LogicalToDeviceUnits(78+(badges.Controls.Count>0?30:0)):0);
     }
-    internal void Bind(Client? client,int branches)
+    internal Contact?[] Displayed {get;}=new Contact?[3];
+    internal void Bind(Client? client,int branches,DirectoryRow? result)
     {
         Visible=client!=null&&(client.Phones.Count+client.Emails.Count+client.Locations.Count>0);
+        Array.Clear(Displayed);
         if(client==null||!Visible)return;
-        Contact?[] contacts=[client.Phones.Find(x=>x.IsPrimary),client.Emails.Find(x=>x.IsPrimary),client.Locations.Find(x=>x.IsPrimary)];
+        Displayed[0]=result?.Phone??client.Phones.Find(x=>x.IsPrimary);
+        Displayed[1]=result?.Email??client.Emails.Find(x=>x.IsPrimary);
+        Displayed[2]=result?.Address??client.Locations.Find(x=>x.IsPrimary);
         for(int i=0;i<3;i++){
-            string value=contacts[i]?.Value??"";
+            string value=Displayed[i]?.Value??"";
             raw[i]=value;
             var line=lines[i];
             line.Text=value==""?captions[i]+L.AddSuffix:i==0?DirectoryForm.PhoneText(value):value;
@@ -98,6 +102,12 @@ internal sealed class ContactPane : Panel
 internal sealed partial class DirectoryForm
 {
     readonly ContactPane contactPane=new();
+    void RefreshContactPane(){
+        var selected=tree.Filtering?current:null;
+        var result=(tree.SelectedNode as ClientNode)?.Result;
+        contactPane.Bind(selected,selected==null?0:db.Clients.Records.Count(x=>x.ParentId==selected.Id),
+            result?.Client==selected?result:null);
+    }
     void SetupPane(Control parentBox){
         parentBox.SizeChanged+=(_,_)=>contactPane.ArrangePane();
         contactPane.CopyText+=text=>Run(()=>{
@@ -107,7 +117,7 @@ internal sealed partial class DirectoryForm
             if(current==null)return;
             tabs.SelectedTab=recordTabs[index];
             var list=lists[index];
-            var selected=list.Items.Cast<ListViewItem>().FirstOrDefault(row=>row.Tag is Contact{IsPrimary:true});
+            var selected=list.Items.Cast<ListViewItem>().FirstOrDefault(row=>row.Tag==contactPane.Displayed[index]);
             if(selected==null)Change(index,-1);
             else {selected.Selected=selected.Focused=true;selected.EnsureVisible();list.Focus();}
         });

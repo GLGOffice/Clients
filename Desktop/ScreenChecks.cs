@@ -262,7 +262,8 @@ internal sealed partial class DirectoryForm
         Check(!tree.Filtering&&oneLine<=LogicalToDeviceUnits(26),"Single-line tree");
         search.Text="billing@example.org";
         Check(tree.Filtering&&tree.ItemHeight>oneLine&&current==root&&contactPane.Visible&&
-            tree.SelectedNode is ClientNode { Email:"billing@example.org" },"Show matching secondary email during search");
+            contactPane.Displayed[1]==root.Emails[1]&&tree.SelectedNode is ClientNode { Email:"billing@example.org" },"Show matching secondary email during search");
+        Check(resultOptions.Placement==ToolStripItemPlacement.Main,"Search details are reachable");
         Capture(this,"-MatchedEmail");
         search.Clear();
         Check(!tree.Filtering&&tree.ItemHeight==oneLine&&!contactPane.Visible,"Compact rows on reset");
@@ -469,8 +470,10 @@ internal sealed partial class DirectoryForm
             Check(browser.Selected?.Email==root.Emails[1],"Search secondary contact person");
             DisplayCard();
             folder=temp.FullName;
+            EntityIcons.Choose(root,"group");
             Save();
             LoadFolder(temp.FullName);
+            Check(current!=null&&EntityIcons.For(current)=="group","Entity icon saved as V1 metadata");
             Check(!dirty&&current?.Id==root.Id&&current.Phones[1].IsPrimary&&current.Phones[0].Value=="+995555123457"&&current.TradeName=="New brand"&&current.CategoryIds.Count==2,"Save and reopen");
             Size=MinimumSize;Application.DoEvents();
             Check(split.Panel2.Right<=split.ClientSize.Width&&tabs.GetTabRect(tabs.TabCount-1).Right<=tabs.Width,"Minimum editor width");

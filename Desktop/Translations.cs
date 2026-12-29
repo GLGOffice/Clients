@@ -83,7 +83,6 @@ internal static class L
     internal static string Delete => English ? "Delete" : "წაშლა";
     internal static string DeleteTheSelectedEntry => English ? "Delete the selected entry" : "არჩეული ჩანაწერის წაშლა";
     internal static string DeleteTheSelectedEntryLabel => English ? "Delete the selected entry?" : "წაიშალოს არჩეული ჩანაწერი?";
-    internal static string Description => English ? "Name" : "დასახელება";
     internal static string Details => English ? "Details" : "დეტალები";
     internal static string Directory => English ? "Directory" : "ცნობარი";
     internal static string DirectoryClientCard => English ? "Directory  /  Client card" : "ცნობარი  /  კლიენტის ბარათი";
@@ -209,7 +208,6 @@ internal static class L
     internal static string Region => English ? "Region" : "რეგიონი";
     internal static string Results => English ? "Results" : "შედეგები";
     internal static string ReturnFromTheDirectoryToThePrevious => English ? "Return from the directory to the previous view" : "ცნობარიდან წინა ხედზე დაბრუნება";
-    internal static string Root => English ? "Top level" : "მთავარი";
     internal static string RootClients => English ? "Top-level clients" : "მთავარი კლიენტები";
     internal static string Save => English ? "Save" : "შენახვა";
     internal static string SaveAllChanges => English ? "Save all changes" : "ყველა ცვლილების შენახვა";

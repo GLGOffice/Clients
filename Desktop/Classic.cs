@@ -143,7 +143,7 @@ internal sealed partial class DirectoryForm
         panel.Padding=new Padding(6,6,0,5);
         var box=new Panel{Dock=DockStyle.Fill,BorderStyle=BorderStyle.FixedSingle,BackColor=Office.Wash};
         panel.Controls.Add(box);
-        var (heading,_)=Office.Caption(L.Clients,"group");
+        var (heading,headingText)=Office.Caption(L.Clients,"group");
         var find=new Panel{Dock=DockStyle.Top,Height=38,Padding=new Padding(7,7,7,5)};
         var clear=new RaisedButton{Dock=DockStyle.Right,Width=26,Text="×",AccessibleName=L.ClearSearch,UseVisualStyleBackColor=true};
         clear.Click+=(_,_)=>{search.Clear();search.Focus();};
@@ -159,9 +159,22 @@ internal sealed partial class DirectoryForm
             if(e.KeyCode==Keys.Escape){search.Clear();e.SuppressKeyPress=true;}
             if(e.KeyCode==Keys.Enter){if(firstMatch!=null){tree.SelectedNode=firstMatch;tree.Focus();}e.SuppressKeyPress=true;}
         };
-        var nav=Bar();nav.GripStyle=ToolStripGripStyle.Hidden;
-        Tool(nav,L.Expand,"bullet_toggle_plus",()=>tree.ExpandAll());
-        Tool(nav,L.Collapse,"bullet_toggle_minus",()=>tree.CollapseAll());
+        // Place tree commands in the caption so navigation never costs a row.
+        var nav=Bar();
+        nav.GripStyle=ToolStripGripStyle.Hidden;
+        nav.Padding=Padding.Empty;
+        nav.AutoSize=false;
+        nav.Dock=DockStyle.Fill;
+        nav.CanOverflow=false;
+        foreach(var tool in new[]{ Tool(nav,L.Expand,"bullet_toggle_plus",tree.ExpandAll),
+            Tool(nav,L.Collapse,"bullet_toggle_minus",tree.CollapseAll) }){
+            tool.DisplayStyle=ToolStripItemDisplayStyle.Image;
+            tool.Margin=new Padding(1,0,1,0);
+        }
+        var slot=new Panel{Dock=DockStyle.Right,Width=54,BackColor=Color.Transparent};
+        slot.Controls.Add(nav);
+        heading.Controls.Add(slot);
+        headingText.BringToFront();
         var options=resultOptions;
         foreach(var name in new[]{L.PhoneAndCity,L.Email,L.Address,L.Dates,L.Compact,L.Categories}){
             var kind=(DetailMode)options.DropDownItems.Count;
@@ -180,7 +193,14 @@ internal sealed partial class DirectoryForm
                 item.Checked=options.DropDownItems.IndexOf(item)==(int)tree.Detail;
         };
         options.Alignment=ToolStripItemAlignment.Right;nav.Items.Add(options);
-        box.Controls.AddRange([tree,contactPane,nav,level,groupBar,find,heading]);
+        void FitTreeTools(){
+            slot.Width=nav.Items.Cast<ToolStripItem>().Where(item=>item.Available)
+                .Sum(item=>item.GetPreferredSize(Size.Empty).Width+item.Margin.Horizontal)+LogicalToDeviceUnits(4);
+        }
+        options.AvailableChanged+=(_,_)=>FitTreeTools();
+        heading.SizeChanged+=(_,_)=>FitTreeTools();
+        FitTreeTools();
+        box.Controls.AddRange([tree,contactPane,level,groupBar,find,heading]);
         SetupPane(box);
         var popup=new ContextMenuStrip();
         popup.Items.Add(L.AddSubclient,Art.Icon("group_add"),(_,_)=>Run(()=>{if(current!=null)Add(current.Id);}));

@@ -6,8 +6,9 @@ internal sealed class ClientNode : TreeNode
 {
     internal readonly Client Record;
     internal Category[] Badges=[];
-    internal FindField? Match;
-    internal string MatchedText="";
+    internal DirectoryRow? Result;
+    internal FindField? Match=>Result?.MatchedField;
+    internal string MatchedText=>Result?.Match??"";
     internal readonly string Phone, City, Email, Address, Added, Modified;
     internal ClientNode(Client client, string phone, string city, string email, string address)
         : base(string.IsNullOrWhiteSpace(client.Name) ? L.NewClient : client.Name)
@@ -187,7 +188,7 @@ internal sealed class DirectoryTree : TreeView
             bool showId = idSpace>0 && right-left-idSpace >= Px(56);
             Color idInk=highlight||Office.Contrast?secondary:Color.FromArgb(76,84,93);
             int nameEnd = showId ? right-idSpace : right;
-            Write(row.Text,left,area.Top,nameEnd,half,ink,node.Nodes.Count>0);
+            Write(row.Text,left,area.Top,nameEnd,half,row.Record.Archived&&!selected?secondary:ink,node.Nodes.Count>0);
             if (showId) Write(row.Record.TaxId,nameEnd+Px(2),area.Top,right,half,idInk,false,true);
             if(detail!=DetailMode.Compact){
                 int y=area.Top+half-Px(1);

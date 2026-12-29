@@ -69,7 +69,7 @@ internal sealed partial class DirectoryForm
                 var phone=row.Phone?.Value;
                 if(phone!=null&&!formatted.ContainsKey(phone))formatted.Add(phone,PhoneText(phone));
                 var node=new ClientNode(c,phone==null?"":formatted[phone],address?.City??c.City??"",
-                    row.Email?.Value??"",address?.Value??c.Address??""){Match=row.MatchedField,MatchedText=row.Match};
+                    row.Email?.Value??"",address?.Value??c.Address??""){Result=tree.Filtering?row:null};
                 node.Badges=row.Categories;
                 if(!tree.Filtering)node.ToolTipText=c.ToString()+(c.Archived?L.ArchiveSuffix:"");
                 else if(node.Badges.Length>0)node.ToolTipText+=Environment.NewLine+string.Join(", ",node.Badges.Select(b=>b.Label));
@@ -147,7 +147,7 @@ internal sealed partial class DirectoryForm
                 tree.TopNode=group;
         }finally{tree.EndUpdate();loading=false;Info();}
         Visit(tree.SelectedNode);
-        contactPane.Bind(tree.Filtering?current:null,current==null?0:db.Clients.Records.Count(x=>x.ParentId==current.Id));
+        RefreshContactPane();
     }
     void SelectEntity(Client? c)
     {
