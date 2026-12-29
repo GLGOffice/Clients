@@ -13,7 +13,7 @@ internal static class Program
             "GLGOffice", "Clients", "language.txt");
         LanguageMenu.Initialize(preference, args);
         using var app=new DirectoryForm();
-        if(args.Contains("--ui-smoke")){try{app.Verify();}catch(Exception ex){File.WriteAllText("ui-error.txt",ex.ToString());Environment.ExitCode=1;}return;}
+        if(args.Contains("--ui-smoke")){try{app.Verify();DirectoryForm.VerifyLanguageSwitch();}catch(Exception ex){File.WriteAllText("ui-error.txt",ex.ToString());Environment.ExitCode=1;}return;}
         using var session = DirectoryForm.Session(app, preference);
         Application.Run(session);
     }

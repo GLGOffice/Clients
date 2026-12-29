@@ -5,6 +5,37 @@ using System.Drawing.Imaging;
 
 internal sealed partial class DirectoryForm
 {
+    internal static void VerifyLanguageSwitch()
+    {
+        bool english=L.English;
+        using var first=new DirectoryForm();
+        using var session=Session(first,"");
+        first.Show();
+        first.folder=@"C:\GLGOffice\Demo";
+        first.Add(null);
+        var draft=first.current!;
+        first.legal.Text="სახელი";
+        first.vat.Text="000000040";
+        first.trade.Text="Brand";
+        first.Rebuild();
+        first.language.DropDownItems[english?"ka":"en"]!.PerformClick();
+        Application.DoEvents();
+        if (session.MainForm is not DirectoryForm next || next==first || L.English==english ||
+            next.current!=draft || !next.dirty || !next.drafts.Contains(draft.Id) || !next.identityEditor.Visible ||
+            next.legal.Text!="სახელი" || next.vat.Text!="000000040" || next.trade.Text!="Brand" ||
+            next.saveButton.Text!=(english?"შენახვა":"Save") || next.rs.Text!=Luna.LookupLabel)
+            throw new InvalidOperationException("Language change lost client draft or commands");
+        next.DisplayDirectory();
+        next.browser.Field.SelectedIndex=(int)FindField.Name;
+        next.browser.Search.Text="სახელი";
+        next.language.DropDownItems[english?"en":"ka"]!.PerformClick();
+        Application.DoEvents();
+        if (session.MainForm is not DirectoryForm final || final==next || L.English!=english ||
+            !final.browser.Visible || final.browser.Search.Text!="სახელი" || final.browser.Selected?.Client!=draft ||
+            !final.dirty || final.browser.Results.Columns[0].Text.StartsWith(L.Client)==false)
+            throw new InvalidOperationException("Language change lost directory search");
+    }
+
     // --ui-smoke only. Never open the operator's directory or call RS.ge.
     internal void Verify()
     {
@@ -133,6 +164,9 @@ internal sealed partial class DirectoryForm
         search.Text="+995 555 12 34";Check(matches==1&&current==root,"Formatted phone");
         search.Clear();Reveal(root);Check(tree.SelectedNode?.Tag==root,"Locate");
         PageShot(0,-1,DetailMode.Contacts,"");
+        var languageKey = new Message();
+        Check(ProcessCmdKey(ref languageKey,Keys.Alt|Keys.L),"Language shortcut");
+        language.CheckAndCapture(this,"Clients");
         DisplayDirectory();Application.DoEvents();
         Check(browser.Visible&&browser.Results.Items.Count==6&&browser.Selected?.Client==root,"Directory keeps current client");
         CheckChrome();
