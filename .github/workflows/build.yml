@@ -36,7 +36,8 @@ jobs:
           dotnet artifacts/app/GLGOffice.Clients.Desktop.dll --ui-smoke
           if (Test-Path ui-error.txt) { Get-Content ui-error.txt; exit 1 }
           if ($LASTEXITCODE) { exit 1 }
-          Move-Item Clients*.png artifacts/dist/
+          New-Item -Type Directory artifacts/screens | Out-Null
+          Move-Item Clients*.png artifacts/screens/
           Copy-Item README.md,CHANGELOG.md,CREDITS.txt artifacts/app/
           dotnet pack src/GLGOffice.Clients --no-build -c Release -o artifacts/dist
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
@@ -44,6 +45,12 @@ jobs:
           Compress-Archive artifacts/app/* "artifacts/dist/GLGOffice.Clients-$v-win-x64.zip"
           Get-ChildItem artifacts/dist -File | ForEach-Object { "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())  $($_.Name)" } | Set-Content -Encoding ascii artifacts/SHA256SUMS
           Move-Item artifacts/SHA256SUMS artifacts/dist/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Clients-screens
+          path: artifacts/screens/*.png
+          retention-days: 7
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: Clients-${{ steps.version.outputs.version }}-win-x64
@@ -72,6 +79,10 @@ jobs:
           tag="v$VERSION"
           if gh release view "$tag" >/dev/null 2>&1; then echo "Version already exists"; exit 0; fi
           (cd dist && sha256sum --check SHA256SUMS)
+          if find dist -type f -iregex '.*\.\(png\|jpe?g\|gif\|webp\)' | grep -q .; then
+            echo 'Screenshots belong in the CI artifact only.'
+            exit 1
+          fi
           awk -v version="$VERSION" '/^## / {keep=($2==version);next} keep {print}' CHANGELOG.md > notes.md
           grep -q '[[:alnum:]]' notes.md
           flags=()

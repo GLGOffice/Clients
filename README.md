@@ -27,13 +27,11 @@ RS.ge sends only the selected tax identifier to the Revenue Service on request. 
 
 ### Desktop preview
 
-[Browse the Windows screenshot gallery](Screens.md) or [read the desktop design notes](Desktop/Design.md). The examples use fictional records.
+[Windows screen guide](Screens.md) or [read the desktop design notes](Desktop/Design.md). The examples use fictional records.
 
 **F8** opens **ცნობარი**, the contact directory. Select a category, city or branch filter on the left. Press **Ctrl+F** to search and use the adjacent list to restrict the search to one field. Press **Alt+P** to show or hide the reading pane. Click a letter to narrow the results by initial, or a column title to sort. The preview shows the matching phone, email or address even if it is secondary. Click a preview value to copy it or use **Ctrl+C** in the table to copy a tab-separated row. Select a preview tag to filter by it.
 
 **F11**, **Enter** on a result or a double-click opens the selected client’s card. **F2** from the directory opens the full identity editor. **F8** returns to the same search and sort. **Alt+Left** leaves the directory without opening another client. Opening a different folder resets directory filters. In the search box, **Down** moves to the results and **Esc** clears all filters.
-
-![Sortable contact directory and reading pane](https://github.com/GLGOffice/Clients/releases/download/v1.0.0-beta.9/Clients-Directory.png)
 
 #### Editing the client card
 
@@ -47,8 +45,6 @@ Click the client name, VAT ID, brand or taxpayer value to edit it in place. Doub
 
 Use Ctrl+O to open a directory, Ctrl+Shift+N to add a branch and Ctrl+H to reveal a client in the hierarchy. In search, Enter opens the first match and Escape clears the filter. Right-click a client for shortcuts. In a contact list use Insert, Enter or Delete.
 
-![Client directory with sample addresses and contact counts](https://github.com/GLGOffice/Clients/releases/download/v1.0.0-beta.9/Clients.png)
-
 ## Organization directory · V1
 
 Start with a dedicated folder or the active Invoices desktop mirror. Use Ctrl+N for a root, the child action for a branch, Ctrl+F to find an entity, and Ctrl+S to save. New and edited records require a name and tax ID. Pick a parent from outside the current subtree. The tree can show the hierarchy, categories, country/region/city/district/street, creation day, modification day, a flat directory or labeled links. Each relationship is directed and separate from ownership.
@@ -58,5 +54,3 @@ The [client schema](src/GLGOffice.Clients/Clients.v1.xsd) uses a flat set of GUI
 Telephone, Email and Location use label, value, isPrimary and optional person. The editor uses libphonenumber with a selectable country (Georgia initially) and saves E.164 numbers. The earlier combined presets are converted in memory. Review before saving. Unparseable contact strings move to metadata for manual correction. The desktop app copies the previous pair into .clients-backup before saving. Upgrade all readers to Clients beta.4 and Invoices beta.5 or later before syncing. Invoices owns prices and handles Drive synchronization.
 
 Open the address editor's map for suggestions. Typing in map search sends that query to Photon after a pause. Clicking a point sends coordinates to reverse geocode. The selected pin stays exact even if the nearest named feature is offset. Drag to pan or use arrow keys, plus/minus and Enter. Manually entered coordinates work offline. Public map and geocoder endpoints are for light interactive use. Configure GLGOFFICE_PHOTON and GLGOFFICE_TILES with trusted compatible base URLs for private deployments. Map data © OpenStreetMap contributors. See CREDITS.txt for attribution.
-
-![Categories and addresses](https://github.com/GLGOffice/Clients/releases/download/v1.0.0-beta.9/Clients-Categories.png)
