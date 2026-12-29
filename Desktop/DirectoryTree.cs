@@ -203,9 +203,10 @@ internal sealed class DirectoryTree : TreeView
                 };
                 if(description.Length==0&&detail==DetailMode.Contacts)description=row.Email;
                 if(row.Record.Archived){
-                    if(detail==DetailMode.Contacts&&row.Phone.Length>0&&Measure(description,Font)>right-left-Px(61))description=row.Phone;
-                    Write(L.Archived,right-Px(66),area.Top+half,right,half,ink,false,true);
-                    right-=Px(61);
+                    int archiveWidth=Measure(L.Archived,Font)+Px(6);
+                    if(detail==DetailMode.Contacts&&row.Phone.Length>0&&Measure(description,Font)>right-left-archiveWidth)description=row.Phone;
+                    Write(L.Archived,right-archiveWidth,area.Top+half,right,half,ink,false,true);
+                    right-=archiveWidth;
                 }
                 if(detail==DetailMode.Contacts && row.Badges.Length>0){
                     int room=Math.Max(0,(right-left-Measure(description,Font)-Px(4))/Px(18));

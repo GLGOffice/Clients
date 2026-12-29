@@ -53,6 +53,7 @@ internal sealed partial class DirectoryForm
                 ImageAlign=ContentAlignment.MiddleCenter,AccessibleName=title,Padding=new Padding(5,2,5,1),
                 Margin=new Padding(1,1,1,1),ToolTipText=title+(shortcut==""?"":"  ("+shortcut+")")
             };
+            b.Tag=icon;
             bar.Items.Add(b);return b;
         }
         Large(L.Open,"folder","Ctrl+O",Open);
@@ -70,17 +71,46 @@ internal sealed partial class DirectoryForm
         showCard=Large(L.Card,"book_open","F11",()=>DisplayCard());
         discardDraft=Large(L.DiscardDraft,"delete","",CancelDraft);
         discardDraft.Alignment=ToolStripItemAlignment.Right;
-        // Keep draft cancellation reachable when a long label needs more space.
+        // On a short display, make room for another directory row without
+        // changing command order. Always keep the draft action in the strip.
         discardDraft.Overflow=ToolStripItemOverflow.Never;
+        bool fitting=false, small=false;
         void FitToolbar(){
-            int inset=bar.Width<LogicalToDeviceUnits(1080)&&discardDraft.Available?1:5;
-            foreach(var command in bar.Items.OfType<ToolStripButton>()){
-                var pad=new Padding(inset,2,inset,1);
-                if(command.Padding!=pad)command.Padding=pad;
-            }
+            if(fitting||IsDisposed||Disposing)return;
+            fitting=true;
+            bar.SuspendLayout();
+            try{
+                bool compact=ClientSize.Height<LogicalToDeviceUnits(615);
+                int iconSide=LogicalToDeviceUnits(compact?16:32);
+                bar.ImageScalingSize=new Size(iconSide,iconSide);
+                var commands=bar.Items.OfType<ToolStripButton>().ToArray();
+                foreach(var command in commands){
+                    if(compact!=small){
+                        var icon=(string)command.Tag!;
+                        var old=command.Image;
+                        command.Image=compact?Art.Icon(icon):Art.Large(icon);
+                        old?.Dispose();
+                        command.TextImageRelation=compact?TextImageRelation.ImageBeforeText:TextImageRelation.ImageAboveText;
+                        command.TextAlign=compact?ContentAlignment.MiddleCenter:ContentAlignment.BottomCenter;
+                    }
+                    command.DisplayStyle=ToolStripItemDisplayStyle.ImageAndText;
+                    command.Padding=compact?new Padding(3,4,3,4):new Padding(5,2,5,1);
+                }
+                small=compact;
+                int Used()=>bar.Items.Cast<ToolStripItem>().Where(item=>item.Available)
+                    .Sum(item=>item.GetPreferredSize(Size.Empty).Width+item.Margin.Horizontal);
+                int available=bar.ClientSize.Width-bar.Padding.Horizontal-LogicalToDeviceUnits(12);
+                if(Used()>available)foreach(var button in commands)button.Padding=new Padding(1,compact?4:2,1,compact?4:1);
+                foreach(string key in new[]{"arrow_refresh","magnifier","folder","disk","group","tag_red"}){
+                    if(Used()<=available)break;
+                    commands.Single(b=>Equals(b.Tag,key)).DisplayStyle=ToolStripItemDisplayStyle.Image;
+                }
+            }finally{bar.ResumeLayout();fitting=false;}
         }
+        ClientSizeChanged+=(_,_)=>FitToolbar();
         bar.SizeChanged+=(_,_)=>FitToolbar();
         discardDraft.AvailableChanged+=(_,_)=>FitToolbar();
+        Shown+=(_,_)=>FitToolbar();
         file.DropDownOpening+=(_,_)=>file.DropDownItems[1].Enabled=dirty||editingField!=null;
         client.DropDownOpening+=(_,_)=>client.DropDownItems[1].Enabled=CommandClient!=null;
         var foot=new StatusStrip{Renderer=Office.Renderer,Font=Office.Toolbar};
@@ -134,8 +164,8 @@ internal sealed partial class DirectoryForm
             if(e.KeyCode==Keys.Enter){if(firstMatch!=null){tree.SelectedNode=firstMatch;tree.Focus();}e.SuppressKeyPress=true;}
         };
         var nav=Bar();nav.GripStyle=ToolStripGripStyle.Hidden;
-        Tool(nav,L.Expand,"arrow_down",()=>tree.ExpandAll());
-        Tool(nav,L.Collapse,"arrow_up",()=>tree.CollapseAll());
+        Tool(nav,L.Expand,"bullet_toggle_plus",()=>tree.ExpandAll());
+        Tool(nav,L.Collapse,"bullet_toggle_minus",()=>tree.CollapseAll());
         var options=new ToolStripDropDownButton(L.Details,Art.Icon("application_view_list")){AccessibleName=L.ShowDetails};
         foreach(var name in new[]{L.PhoneAndCity,L.Email,L.Address,L.Dates,L.Compact,L.Categories}){
             var kind=(DetailMode)options.DropDownItems.Count;

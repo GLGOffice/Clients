@@ -17,7 +17,7 @@ internal sealed partial class DirectoryForm
         Office.Dress(summary);
         var page=new TabPage(L.OverviewTab){Padding=new Padding(4)};
         tabs.TabPages.Insert(0,page);
-        page.ImageKey="book_open";
+        page.ImageKey="layout_content";
         tabs.SelectedTab=page;
         var tools=Bar();tools.GripStyle=ToolStripGripStyle.Hidden;
         var create=new ToolStripDropDownButton(L.Add,Art.Icon("add"));
@@ -48,7 +48,7 @@ internal sealed partial class DirectoryForm
             }
         }
         create.DropDownItems.Add(new ToolStripSeparator());
-        create.DropDownItems.Add(L.Subclient,Art.Icon("user_add"),(_,_)=>Run(()=>{
+        create.DropDownItems.Add(L.Subclient,Art.Icon("group_add"),(_,_)=>Run(()=>{
             if(current!=null)Add(current.Id);
         }));
         editSummary=Tool(tools,L.InlineEdit,"pencil",()=>StartRow(summary));

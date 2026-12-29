@@ -105,7 +105,7 @@ internal sealed partial class DirectoryForm : Form
         Page(L.Phone,"telephone",L.Label,L.Number,L.Person);
         Page(L.Email,"email",L.Label,L.Email,L.Person);
         Page(L.Address,"house",L.Label,L.Address,L.City);
-        Page(L.Metadata,"book_open",L.Field,L.Value);
+        Page(L.Metadata,"application_view_list",L.Field,L.Value);
         Page(L.Links,"link",L.Link,L.Client);
         BuildSummary();
         Luna.StyleTabs(tabs);

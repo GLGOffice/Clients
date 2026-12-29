@@ -105,6 +105,12 @@ internal sealed partial class DirectoryForm
         var split=detailSplit;
         void CheckChrome(){
             var bar=showList.Owner!;
+            foreach(var button in bar.Items.OfType<ToolStripButton>().Where(b=>b.Available)){
+                Check(button.Placement==ToolStripItemPlacement.Main&&button.Image!=null&&
+                    !string.IsNullOrWhiteSpace(button.AccessibleName),"Missing command "+button.Text);
+                Check(!bar.Items.Cast<ToolStripItem>().Any(t=>t!=button&&t.Available&&t.Bounds.IntersectsWith(button.Bounds)),
+                    "Command overlap "+button.Text);
+            }
             Check(MainMenuStrip!.Visible&&bar.Visible&&browser.Parent!.Top>=bar.Bottom&&bar.Top>=MainMenuStrip.Bottom,
                 $"Toolbar must be visible above directory. View {browser.Parent!.Bounds}, toolbar {bar.Bounds}, menu {MainMenuStrip.Bounds}");
         }
@@ -208,7 +214,8 @@ internal sealed partial class DirectoryForm
         DisplayCard();Check(current==west,"Open an archived branch");
         DisplayDirectory();browser.Bind(db,root.Id,true);
         Size=MinimumSize;Application.DoEvents();CheckChrome();
-        Check(browser.Results.Height>=110,"Directory usable at minimum size "+browser.Results.Height);
+        Check(showCard.Owner!.Height<=LogicalToDeviceUnits(40),"Compact command height");
+        Check(browser.Results.Height>=150,"Directory usable at minimum size "+browser.Results.Height);
         int withPreview=browser.Results.Height;
         browser.TogglePreview();Application.DoEvents();
         Check(browser.Results.Height>withPreview&&browser.Selected?.Client==root,"Collapse and preserve selection");
@@ -364,6 +371,10 @@ internal sealed partial class DirectoryForm
         Check(!FinishField(true)&&root.TaxId=="000000001","Inline duplicate VAT guard");
         FinishField(false);
         Add(branch.Id);legal.Text="საბურთალოს ფილიალი";vat.Text="000000007";Rebuild();Capture(this,"-New");
+        var draftSize=Size;Size=MinimumSize;Application.DoEvents();
+        CheckChrome();Check(discardDraft.Available,"Missing discard action");
+        Capture(this,"-NewSmall");
+        Size=draftSize;Application.DoEvents();
         Check(!contactPane.Visible,"Empty draft has one set of primary actions");
         Check(current?.ParentId==branch.Id&&dirty&&firstContact.Visible&&!summary.Visible,"Child creation and first contact actions");
         DialogShot("-Unsaved",()=>ConfirmPendingChanges());

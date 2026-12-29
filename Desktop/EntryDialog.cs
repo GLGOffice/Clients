@@ -131,7 +131,12 @@ internal sealed class DecisionDialog:Form
             BorderStyle=BorderStyle.None,BackColor=Office.Paper,ForeColor=Office.Subtle,AccessibleName=heading,Location=new Point(65,42),Size=new Size(424,boxHeight)};
         ClientSize=new(510,42+boxHeight+14+buttons.Height);
         Button Choice(string text,DialogResult answer){
-            var button=new RaisedButton{Text=text,DialogResult=answer,Height=30,Width=136,UseVisualStyleBackColor=true,ForeColor=SystemColors.ControlText};
+            string symbol=answer switch{
+                DialogResult.Cancel=>"cancel",DialogResult.No=>"delete",_ when icon=="magnifier"=>"accept",_=>icon
+            };
+            var button=new RaisedButton{Text=text,AccessibleName=text,DialogResult=answer,Height=30,Width=152,
+                Image=Art.Icon(symbol),TextImageRelation=TextImageRelation.ImageBeforeText,
+                UseVisualStyleBackColor=true,ForeColor=SystemColors.ControlText};
             buttons.Controls.Add(button);return button;
         }
         var cancel=Choice(L.Cancel,DialogResult.Cancel);

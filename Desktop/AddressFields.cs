@@ -98,7 +98,10 @@ internal sealed class MapDialog:Form
             var b=new Button{Text=name,Height=30,Width=width,AccessibleName=name,UseVisualStyleBackColor=true,Margin=new Padding(0,0,5,0)};
             b.Click+=(_,_)=>click();zoom.Controls.Add(b);return b;
         }
-        Btn("−",40,()=>Map.Zoom(-1)).AccessibleName=L.ZoomOut;Btn("+",40,()=>Map.Zoom(1)).AccessibleName=L.ZoomIn;
+        var zoomOut=Btn("",40,()=>Map.Zoom(-1));
+        zoomOut.Image=Art.Icon("zoom_out");zoomOut.AccessibleName=L.ZoomOut;
+        var zoomIn=Btn("",40,()=>Map.Zoom(1));
+        zoomIn.Image=Art.Icon("zoom_in");zoomIn.AccessibleName=L.ZoomIn;
         Btn(L.Center,94,()=>Map.PinCenter());
         ok.Image=Art.Icon("map");ok.TextImageRelation=TextImageRelation.ImageBeforeText;
         var cancel=Office.Button(L.Cancel,"cancel",114);
