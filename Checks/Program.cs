@@ -67,6 +67,43 @@ using var http=new HttpClient(new Fixture());
 var rs=new TaxpayerLookup(http);
 Assert(await rs.NameAsync("001234567")=="Example","RS name");
 Reject(()=>rs.NameAsync("123456789").GetAwaiter().GetResult(),"HTTP 200 error");
+using var registry=new RegistrySearch(new RegistryFixture());
+var firstPage=await registry.FindAsync("მაგალითი");
+Assert(firstPage.Rows.Count==1&&firstPage.HasNext&&firstPage.Rows[0]==new RegistryEntity("001234567","A & B","შპს","აქტიური"),"Registry organization search and HTML decoding");
+var secondPage=await registry.GoToAsync(2);
+Assert(!secondPage.HasNext&&secondPage.Page==2&&secondPage.Rows.Single().TaxId=="00000000001","Registry paging and eleven-digit IDs");
+Assert((await registry.FindAsync("206322102")).Total==0,"Registry no match");
+Reject(()=>registry.FindAsync("12345678").GetAwaiter().GetResult(),"Registry incomplete ID");
+Reject(()=>registry.FindAsync("broken").GetAwaiter().GetResult(),"Reject unexpected registry response");
+using var cancelled=new CancellationTokenSource();
+cancelled.Cancel();
+try { await registry.FindAsync("example",cancelled.Token);throw new Exception("Cancellation ignored"); }
+catch(OperationCanceledException){Assert(true,"Registry cancellation");}
+
+sealed class RegistryFixture:HttpMessageHandler
+{
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request,CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        string data=Uri.UnescapeDataString(await request.Content!.ReadAsStringAsync(token));
+        if(request.Method!=HttpMethod.Post||request.RequestUri?.Host!="enreg.reestri.gov.ge"||
+            !data.Contains("m=find_legal_persons"))throw new Exception("Registry form");
+        if(data.Contains("s_legal_person_name=broken"))return new(){Content=new StringContent("<html>Unavailable</html>")};
+        bool second=data.Contains("p=2"),empty=data.Contains("s_legal_person_idnumber=206322102");
+        if(!second&&!empty&&!data.Contains("s_legal_person_name=მაგალითი"))throw new Exception("Expected name search");
+        string row=empty?"<td colspan='6'>ჩანაწერები არ მოიძებნა</td>":
+            $"<td></td><td><span>{(second?"":"001234567")}</span><br/></td><td>00000000001</td><td>A &amp; B</td><td>შპს</td><td><span>აქტიური</span></td>";
+        var html=$"""
+            <table class='main_tbl shadow'><thead><tr><th></th><th>საიდენტიფიკაციო კოდი</th><th>პირადი ნომერი</th>
+            <th>დასახელება </th><th>სამართლებრივი ფორმა</th><th>სტატუსი</th></tr></thead>
+            <tbody><tr>{row}</tr></tbody></table>
+            <div><table><tr><td>სულ&nbsp;<strong>{(empty?0:2)}</strong><br/>გვერდი&nbsp;{(second?2:1)}</td></tr></table></div>
+            <a onclick='legal_person_paginate(2)'></a>
+            """;
+        return new(){Content=new StringContent(html)};
+    }
+}
+
 class Fixture:HttpMessageHandler
 {
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage req,CancellationToken token)

@@ -11,7 +11,7 @@ public sealed class TaxpayerLookup(HttpClient? http = null)
     public async Task<string> NameAsync(string id, CancellationToken token = default)
     {
         id = id.Trim();
-        if (id.Length is not (9 or 11) || !id.All(char.IsAsciiDigit))
+        if (!RegistrySearch.IsTaxId(id))
             throw new ArgumentException((System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName=="en" ? "Enter a VAT ID with 9 or 11 digits." : "ს/კ უნდა შეიცავდეს 9 ან 11 ციფრს."));
         using var result = await (http ?? Shared).PostAsJsonAsync(
             "https://xdata.rs.ge/TaxPayer/RSPublicInfo", new Dictionary<string,string> { ["IdentCode"] = id }, token);
