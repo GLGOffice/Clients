@@ -101,7 +101,7 @@ internal sealed class DirectoryPresenter
     }
 
     // Show the actual match even when it is a non-primary contact.
-    static DirectoryRow? Match(DirectoryRow row,FindField field,string term,string digits)
+    internal static DirectoryRow? Match(DirectoryRow row,FindField field,string term,string digits)
     {
         var c=row.Client;
         bool Has(string? value)=>value?.Contains(term,StringComparison.OrdinalIgnoreCase)==true;
@@ -126,7 +126,7 @@ internal sealed class DirectoryPresenter
                 return c.Phones.Contains(person)?row with{Phone=person,MatchedField=FindField.Phone,Match=match}:row with{Email=person,MatchedField=FindField.Email,Match=match};
             }
         }
-        if(Look(FindField.Category)&&row.Categories.Any(t=>Has(t.Label)))return row;
+        if(Look(FindField.Category)&&row.Categories.Any(t=>Has(t.Label)))return row with{MatchedField=FindField.Category};
         if(Look(FindField.Metadata)&&c.Metadata.Find(x=>Has(x.Key)||Has(x.Value)) is {} fact)
             return row with{Match=fact.Key+" · "+fact.Value};
         return null;

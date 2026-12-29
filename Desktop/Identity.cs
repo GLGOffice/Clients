@@ -43,6 +43,12 @@ internal sealed partial class DirectoryForm
             _=>current.Name
         };
         if(current==null)return;
+        string key=EntityIcons.For(current);
+        if(!Equals(entityIcon.Tag,key)){
+            entityIcon.Tag=key;
+            entityIcon.Image?.Dispose();
+            entityIcon.Image=Art.Icon(key);
+        }
         if(drafts.Contains(current.Id))recordState.Display(L.New,Luna.Blue);
         else if(current.Archived)recordState.Display(L.Archived,Luna.Slate);
         else if(pendingClients.Contains(current.Id))recordState.Display(L.Modified,Luna.Amber);
@@ -62,7 +68,7 @@ internal sealed partial class DirectoryForm
         }
         if(current!=null&&!editing)identity.Bind(current,db);
         if(focus){
-            if(editing){legal.Focus();legal.SelectAll();}
+            if(editing){vat.Focus();vat.SelectAll();}
             else{tabs.Focus();Rebuild();}
         }
     }

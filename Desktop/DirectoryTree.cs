@@ -6,6 +6,8 @@ internal sealed class ClientNode : TreeNode
 {
     internal readonly Client Record;
     internal Category[] Badges=[];
+    internal FindField? Match;
+    internal string MatchedText="";
     internal readonly string Phone, City, Email, Address, Added, Modified;
     internal ClientNode(Client client, string phone, string city, string email, string address)
         : base(string.IsNullOrWhiteSpace(client.Name) ? L.NewClient : client.Name)
@@ -18,7 +20,7 @@ internal sealed class ClientNode : TreeNode
         Address = address;
         Added = client.CreatedUtc.ToLocalTime().ToString("dd.MM.yyyy");
         Modified = client.UpdatedUtc.ToLocalTime().ToString("dd.MM.yyyy");
-        ImageKey = SelectedImageKey = client.Archived ? "box" : client.ParentId == null ? "building" : "user";
+        ImageKey = SelectedImageKey = EntityIcons.For(client);
         ToolTipText = string.Join(Environment.NewLine, new[] {
             client.ToString(), client.TradeName, phone, email, address, client.Archived ? L.Archived : null
         }.Where(x => !string.IsNullOrWhiteSpace(x)));
@@ -56,13 +58,21 @@ internal sealed class DirectoryTree : TreeView
             tagColors[id]=tag.Color;
         }
     }
-    DetailMode detail;
+    DetailMode selectedDetail;
+    internal bool Filtering { get; private set; }
+    DetailMode detail => Filtering ? selectedDetail : DetailMode.Compact;
+    internal void Filter(bool active){
+        if(Filtering==active)return;
+        Filtering=active;
+        Detail=selectedDetail;
+    }
     [System.ComponentModel.DefaultValue(DetailMode.Contacts)]
     internal DetailMode Detail {
-        get => detail;
+        get => selectedDetail;
         set {
-            detail = value;
-            ItemHeight = (value == DetailMode.Compact ? 1 : 2) * (Font.Height + LogicalToDeviceUnits(2)) + LogicalToDeviceUnits(6);
+            selectedDetail = value;
+            int line=Math.Max(Font.Height,LogicalToDeviceUnits(16));
+            ItemHeight=detail==DetailMode.Compact?line+LogicalToDeviceUnits(4):2*line+LogicalToDeviceUnits(6);
             SelectedNode?.EnsureVisible();
             Invalidate();
         }
@@ -92,13 +102,13 @@ internal sealed class DirectoryTree : TreeView
         base.OnFontChanged(e);
         strong?.Dispose();
         strong = null;
-        Detail = detail;
+        Detail = selectedDetail;
     }
 
     protected override void OnDpiChangedAfterParent(EventArgs e)
     {
         base.OnDpiChangedAfterParent(e);
-        Detail = detail;
+        Detail = selectedDetail;
     }
 
     protected override void Dispose(bool disposing)
@@ -174,18 +184,18 @@ internal sealed class DirectoryTree : TreeView
             int Measure(string value,Font font) => TextRenderer.MeasureText(g,value,font,Size.Empty,
                 TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding).Width;
             int idSpace = row.Record.TaxId is string id ? Measure(id,Font)+Px(12) : 0;
-            int nameSpace = Measure(row.Text,node.Nodes.Count>0 ? strong : Font);
-            bool showId = idSpace>0 && right-left-idSpace >= nameSpace;
+            bool showId = idSpace>0 && right-left-idSpace >= Px(56);
+            Color idInk=highlight||Office.Contrast?secondary:Color.FromArgb(76,84,93);
             int nameEnd = showId ? right-idSpace : right;
             Write(row.Text,left,area.Top,nameEnd,half,ink,node.Nodes.Count>0);
-            if (showId) Write(row.Record.TaxId,nameEnd+Px(2),area.Top,right,half,secondary,false,true);
+            if (showId) Write(row.Record.TaxId,nameEnd+Px(2),area.Top,right,half,idInk,false,true);
             if(detail!=DetailMode.Compact){
                 int y=area.Top+half-Px(1);
                 void DrawTag(Category tag,int x){
                     int index=glyphs.Images.IndexOfKey(tag.Id.ToString());
                     if(index>=0)glyphs.Draw(g,x,y+(half-Px(16))/2,Px(16),Px(16),index);
                 }
-                if(detail==DetailMode.Tags && row.Badges.Length>0){
+                if((detail==DetailMode.Tags||detail==DetailMode.Contacts&&row.Match==FindField.Category) && row.Badges.Length>0){
                     int x=left;
                     foreach(var tag in row.Badges){
                         if(x+Px(18)>=right)break;
@@ -201,7 +211,11 @@ internal sealed class DirectoryTree : TreeView
                     DetailMode.Tags => "—",
                     _ => row.Added+"   →   "+row.Modified
                 };
-                if(description.Length==0&&detail==DetailMode.Contacts)description=row.Email;
+                if(detail==DetailMode.Contacts){
+                    if(row.Match==FindField.Email||description.Length==0)description=row.Email;
+                    if(row.Match==FindField.Address)description=string.Join(" · ",new[]{row.City,row.Address}.Where(s=>s.Length>0));
+                    if(row.Match==FindField.Metadata||row.MatchedText.StartsWith(L.PersonMatch,StringComparison.Ordinal))description=row.MatchedText;
+                }
                 if(row.Record.Archived){
                     int archiveWidth=Measure(L.Archived,Font)+Px(6);
                     if(detail==DetailMode.Contacts&&row.Phone.Length>0&&Measure(description,Font)>right-left-archiveWidth)description=row.Phone;

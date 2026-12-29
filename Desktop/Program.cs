@@ -196,7 +196,7 @@ internal sealed partial class DirectoryForm : Form
         HideDirectory();
         var now=DateTime.UtcNow;
         var c=new Client{Id=Guid.NewGuid(),CreatedUtc=now,UpdatedUtc=now,ParentId=owner};
-        drafts.Add(c.Id);db.Clients.Records.Add(c);search.Clear();mode.SelectedIndex=0;SelectEntity(c);Touch();Rebuild();tabs.SelectedIndex=0;legal.Focus();legal.SelectAll();
+        drafts.Add(c.Id);db.Clients.Records.Add(c);search.Clear();mode.SelectedIndex=0;SelectEntity(c);Touch();Rebuild();tabs.SelectedIndex=0;vat.Focus();vat.SelectAll();
     }
     void Save(){
         if(folder==null||!dirty)return;
@@ -205,7 +205,7 @@ internal sealed partial class DirectoryForm : Form
         if(incomplete!=null){
             HideDirectory();
             search.Clear();SelectEntity(incomplete);Rebuild();
-            EditIdentity(true);(string.IsNullOrWhiteSpace(incomplete.Name)?legal:vat).Focus();
+            EditIdentity(true);(string.IsNullOrWhiteSpace(incomplete.TaxId)?vat:legal).Focus();
             throw new InvalidDataException(L.EnterANameAndVATID+incomplete.Name);
         }
         var duplicate=db.Clients.Records.GroupBy(c=>c.TaxId?.Trim(),StringComparer.OrdinalIgnoreCase).FirstOrDefault(g=>g.Count()>1);
@@ -258,7 +258,7 @@ internal sealed partial class DirectoryForm : Form
         if(key==Keys.F6){
             if(!FinishField(true))return true;
             if(tree.ContainsFocus||search.ContainsFocus||mode.ContainsFocus||level.ContainsFocus){
-                if(editor.Visible){if(identityEditor.Visible)legal.Focus();else tabs.Focus();}
+                if(editor.Visible){if(identityEditor.Visible)vat.Focus();else tabs.Focus();}
                 else if(overview.Visible)members.Focus();
                 else start.Focus();
             }else tree.Focus();

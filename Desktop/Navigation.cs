@@ -14,16 +14,6 @@ internal sealed partial class DirectoryForm
         }
     }
 
-    static bool Matches(Client c,string term,string digits)
-    {
-        if(term.Length==0)return true;
-        bool Contains(string? part)=>part?.Contains(term,StringComparison.OrdinalIgnoreCase)==true;
-        return Contains(c.Name)||Contains(c.TradeName)||Contains(c.TaxId)||Contains(c.City)||
-            c.Phones.Any(p=>digits.Length>0&&p.Value.Contains(digits,StringComparison.Ordinal))||
-            c.Phones.Concat(c.Emails).Concat(c.Locations).Any(x=>Contains(x.Value)||Contains(x.Person))||
-            c.Locations.Any(x=>Contains(x.City)||Contains(x.Region)||Contains(x.Street)||Contains(x.District)||Contains(x.Country));
-    }
-
     void Rebuild(bool filtering=false)
     {
         if(loading)return;
@@ -46,12 +36,18 @@ internal sealed partial class DirectoryForm
             var formatted=new Dictionary<string,string>();
             var tags=db.Categories.Records.ToDictionary(x=>x.Id);
             tree.SetTags(tags);
-            var visible=all.Where(c=>Matches(c,term,digits)).ToList();
+            DirectoryRow Row(Client c)=>new(c,c.CategoryIds.Where(tags.ContainsKey).Select(id=>tags[id]).ToArray(),
+                "","",c.Phones.Find(p=>p.IsPrimary),c.Emails.Find(x=>x.IsPrimary),c.Locations.Find(x=>x.IsPrimary));
+            Dictionary<Guid,DirectoryRow> results=term.Length==0?[]:all.Select(c=>DirectoryPresenter.Match(Row(c),FindField.All,term,digits))
+                .OfType<DirectoryRow>().ToDictionary(row=>row.Client.Id);
+            var visible=term.Length==0?all:all.Where(c=>results.ContainsKey(c.Id)).ToList();
             var matching=visible.Select(c=>c.Id).ToHashSet();
             // An edit can invalidate the current search. Keep the edited client on screen.
             if(!filtering&&current!=null&&term.Length>0&&!matching.Contains(current.Id)){
                 search.Clear();term="";visible=all;matching=byId.Keys.ToHashSet();
             }
+            tree.Filter(term.Length>0);
+            resultOptions.Visible=tree.Filtering;
             matches=visible.Count;
             var keyMode=(view,view==2?level.SelectedIndex:0);
             previous=term.Length==0?keyMode:null;
@@ -68,13 +64,15 @@ internal sealed partial class DirectoryForm
                 return group;
             }
             ClientNode Node(Client c,TreeNode? parentNode=null,bool related=false){
-                var address=c.Locations.Find(x=>x.IsPrimary);
-                var phone=c.Phones.Find(x=>x.IsPrimary)?.Value;
+                var row=tree.Filtering&&results.TryGetValue(c.Id,out var result)?result:Row(c);
+                var address=row.Address;
+                var phone=row.Phone?.Value;
                 if(phone!=null&&!formatted.ContainsKey(phone))formatted.Add(phone,PhoneText(phone));
                 var node=new ClientNode(c,phone==null?"":formatted[phone],address?.City??c.City??"",
-                    c.Emails.Find(x=>x.IsPrimary)?.Value??"",address?.Value??"");
-                node.Badges=c.CategoryIds.Where(tags.ContainsKey).Select(id=>tags[id]).ToArray();
-                if(node.Badges.Length>0)node.ToolTipText+=Environment.NewLine+string.Join(", ",node.Badges.Select(b=>b.Label));
+                    row.Email?.Value??"",address?.Value??c.Address??""){Match=row.MatchedField,MatchedText=row.Match};
+                node.Badges=row.Categories;
+                if(!tree.Filtering)node.ToolTipText=c.ToString()+(c.Archived?L.ArchiveSuffix:"");
+                else if(node.Badges.Length>0)node.ToolTipText+=Environment.NewLine+string.Join(", ",node.Badges.Select(b=>b.Label));
                 if(!related&&matching.Contains(c.Id)){
                     firstMatch??=node;
                     if(current==c&&(focus==null||selectedGroup==parentNode?.Name))focus=node;
@@ -149,6 +147,7 @@ internal sealed partial class DirectoryForm
                 tree.TopNode=group;
         }finally{tree.EndUpdate();loading=false;Info();}
         Visit(tree.SelectedNode);
+        contactPane.Bind(tree.Filtering?current:null,current==null?0:db.Clients.Records.Count(x=>x.ParentId==current.Id));
     }
     void SelectEntity(Client? c)
     {

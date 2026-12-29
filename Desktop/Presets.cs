@@ -102,7 +102,7 @@ internal sealed partial class DirectoryForm
             }
         }
         FillSummary();
-        contactPane.Bind(current,current==null?0:db.Clients.Records.Count(x=>x.ParentId==current.Id));
+        contactPane.Bind(tree.Filtering?current:null,current==null?0:db.Clients.Records.Count(x=>x.ParentId==current.Id));
     }
     void ChangedRows(int? position=null){
         var view=lists[recordTabs.IndexOf(tabs.SelectedTab!)];

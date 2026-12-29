@@ -150,6 +150,10 @@ internal sealed partial class DirectoryForm
             c.Phones.Add(new Contact{Label="ოფისი",Value=$"+1202555013{i}",IsPrimary=true});
             i++;
         }
+        var testIcon=new Client{TaxId="00000000001"};
+        Check(EntityIcons.For(testIcon)=="user"&&EntityIcons.For(branch)=="house"&&EntityIcons.For(root)=="building","Detect entity icon");
+        EntityIcons.Choose(testIcon,"group");Check(EntityIcons.For(testIcon)=="group","Manual icon");
+        EntityIcons.Choose(testIcon,"");Check(EntityIcons.For(testIcon)=="user"&&testIcon.Metadata.Count==0,"Automatic icon reset");
         var legacy=new Client{Phone="555 12 34 56",City="Test",Address="First"};
         Check(Upgrade(legacy)&&legacy.Phones.Single().Value=="+995555123456"&&!Upgrade(legacy),"Legacy conversion");
         db.Validate();
@@ -214,7 +218,7 @@ internal sealed partial class DirectoryForm
         DisplayCard();Check(current==west,"Open an archived branch");
         DisplayDirectory();browser.Bind(db,root.Id,true);
         Size=MinimumSize;Application.DoEvents();CheckChrome();
-        Check(showCard.Owner!.Height<=LogicalToDeviceUnits(40),"Compact command height");
+        Check(showCard.Owner!.Height<=LogicalToDeviceUnits(40),"Compact command height "+showCard.Owner.Height);
         Check(browser.Results.Height>=150,"Directory usable at minimum size "+browser.Results.Height);
         int withPreview=browser.Results.Height;
         browser.TogglePreview();Application.DoEvents();
@@ -253,7 +257,15 @@ internal sealed partial class DirectoryForm
             }
             Check(changed>4,"Tinted tag body");
         }
-        Check(identity.OverflowCount==0&&contactPane.Visible,"Normal tag fit and contact shortcuts");
+        Check(identity.OverflowCount==0&&!contactPane.Visible,"Compact tree hides contact shortcuts");
+        int oneLine=tree.ItemHeight;
+        Check(!tree.Filtering&&oneLine<=LogicalToDeviceUnits(26),"Single-line tree");
+        search.Text="billing@example.org";
+        Check(tree.Filtering&&tree.ItemHeight>oneLine&&current==root&&contactPane.Visible&&
+            tree.SelectedNode is ClientNode { Email:"billing@example.org" },"Show matching secondary email during search");
+        Capture(this,"-MatchedEmail");
+        search.Clear();
+        Check(!tree.Filtering&&tree.ItemHeight==oneLine&&!contactPane.Visible,"Compact rows on reset");
         var extras=Enumerable.Range(1,6).Select(n=>new Category{Id=Guid.NewGuid(),Label="ჯგუფი "+n,Color="130,61,153"}).ToArray();
         db.Categories.Records.AddRange(extras);
         root.CategoryIds.AddRange(extras.Select(x=>x.Id));
@@ -302,7 +314,7 @@ internal sealed partial class DirectoryForm
         for(int wait=0;wait<100&&request!=null;wait++){Application.DoEvents();Thread.Sleep(5);}
         lookupName=service;
         Check(request==null&&rs.Text==Luna.LookupLabel&&rs.Bounds==lookupBounds&&legal.Text==root.Name,"Cancel preserves name and bounds");
-        Check(SelectNextControl(rs,true,true,true,false)&&trade.Focused,"Tab from lookup to trade name");
+        Check(SelectNextControl(rs,true,true,true,false)&&legal.Focused,"Tab from lookup to legal name");
         Check(ProcessCmdKey(ref msg,Keys.F2)&&identity.Visible&&!legal.Visible&&!dirty,"F2 returns to record");
         Check(!firstContact.Visible&&summary.Visible,"Use the directory overview when there are contacts");
         Check(summary.Items.Count==12,"Contact and child overview");

@@ -39,6 +39,7 @@ internal sealed partial class DirectoryForm
         Command(client,L.NewCategory,"tag",Keys.None,()=>EditCategory(null));
         Command(view,L.Directory,"application_view_list",Keys.F8,DisplayDirectory);
         Command(view,L.Card,"book_open",Keys.F11,()=>DisplayCard());
+        client.DropDownItems.Add(IconChoices());
         view.DropDownItems.Add(new ToolStripSeparator());
         Command(view,L.Find,"magnifier",Keys.Control|Keys.F,FocusFind);
         Command(view,L.ShowInHierarchy,"group",Keys.Control|Keys.H,Locate);
@@ -46,69 +47,58 @@ internal sealed partial class DirectoryForm
         var bar=Bar();
         bar.GripStyle=ToolStripGripStyle.Hidden;
         bar.Padding=new Padding(6,2,6,2);
-        bar.ImageScalingSize=new Size(32,32);
-        ToolStripButton Large(string title,string icon,string shortcut,Action action){
-            var b=new ToolStripButton(title,Art.Large(icon),(_,_)=>Run(action)){
-                TextImageRelation=TextImageRelation.ImageAboveText,TextAlign=ContentAlignment.BottomCenter,
-                ImageAlign=ContentAlignment.MiddleCenter,AccessibleName=title,Padding=new Padding(5,2,5,1),
-                Margin=new Padding(1,1,1,1),ToolTipText=title+(shortcut==""?"":"  ("+shortcut+")")
-            };
+        // One row at every height. Keep all commands reachable as the window narrows.
+        bar.AutoSize=false;
+        bar.Height=34;
+        ToolStripButton ActionButton(string title,string icon,string shortcut,Action action){
+            var b=Tool(bar,title,icon,action);
+            b.Margin=new Padding(1);
             b.Tag=icon;
-            bar.Items.Add(b);return b;
+            b.ToolTipText=title+(shortcut==""?"":"  ("+shortcut+")");
+            return b;
         }
-        Large(L.Open,"folder","Ctrl+O",Open);
-        saveButton=Large(L.Save,"disk","Ctrl+S",Save);
+        ActionButton(L.Open,"folder","Ctrl+O",Open);
+        saveButton=ActionButton(L.Save,"disk","Ctrl+S",Save);
         bar.Items.Add(new ToolStripSeparator());
-        Large(L.NewClient,"user_add","Ctrl+N",()=>Add(null));
-        childButton=Large(L.Subclient,"group_add","Ctrl+Shift+N",Child);
-        Large(L.Category,"tag_red","",()=>EditCategory(null));
+        ActionButton(L.NewClient,"user_add","Ctrl+N",()=>Add(null));
+        childButton=ActionButton(L.Subclient,"group_add","Ctrl+Shift+N",Child);
+        ActionButton(L.Category,"tag_red","",()=>EditCategory(null));
         bar.Items.Add(new ToolStripSeparator());
-        Large(L.Find,"magnifier","Ctrl+F",FocusFind);
-        Large(L.Hierarchy,"group","Ctrl+H",Locate);
-        Large(L.Refresh,"arrow_refresh","F5",Reload);
+        ActionButton(L.Find,"magnifier","Ctrl+F",FocusFind);
+        ActionButton(L.Hierarchy,"group","Ctrl+H",Locate);
+        ActionButton(L.Refresh,"arrow_refresh","F5",Reload);
         bar.Items.Add(new ToolStripSeparator());
-        showList=Large(L.Directory,"application_view_detail","F8",DisplayDirectory);
-        showCard=Large(L.Card,"book_open","F11",()=>DisplayCard());
-        discardDraft=Large(L.DiscardDraft,"delete","",CancelDraft);
+        showList=ActionButton(L.Directory,"application_view_detail","F8",DisplayDirectory);
+        showCard=ActionButton(L.Card,"book_open","F11",()=>DisplayCard());
+        discardDraft=ActionButton(L.DiscardDraft,"delete","",CancelDraft);
         discardDraft.Alignment=ToolStripItemAlignment.Right;
-        // On a short display, make room for another directory row without
-        // changing command order. Always keep the draft action in the strip.
         discardDraft.Overflow=ToolStripItemOverflow.Never;
-        bool fitting=false, small=false;
+        bool fitting=false;
         void FitToolbar(){
             if(fitting||IsDisposed||Disposing)return;
             fitting=true;
             bar.SuspendLayout();
             try{
-                bool compact=ClientSize.Height<LogicalToDeviceUnits(615);
-                int iconSide=LogicalToDeviceUnits(compact?16:32);
-                bar.ImageScalingSize=new Size(iconSide,iconSide);
+                int side=LogicalToDeviceUnits(16);
+                bar.ImageScalingSize=new Size(side,side);
+                bar.Height=Math.Max(LogicalToDeviceUnits(34),bar.Font.Height+LogicalToDeviceUnits(14));
                 var commands=bar.Items.OfType<ToolStripButton>().ToArray();
                 foreach(var command in commands){
-                    if(compact!=small){
-                        var icon=(string)command.Tag!;
-                        var old=command.Image;
-                        command.Image=compact?Art.Icon(icon):Art.Large(icon);
-                        old?.Dispose();
-                        command.TextImageRelation=compact?TextImageRelation.ImageBeforeText:TextImageRelation.ImageAboveText;
-                        command.TextAlign=compact?ContentAlignment.MiddleCenter:ContentAlignment.BottomCenter;
-                    }
                     command.DisplayStyle=ToolStripItemDisplayStyle.ImageAndText;
-                    command.Padding=compact?new Padding(3,4,3,4):new Padding(5,2,5,1);
+                    command.Padding=new Padding(4,1,4,1);
                 }
-                small=compact;
                 int Used()=>bar.Items.Cast<ToolStripItem>().Where(item=>item.Available)
                     .Sum(item=>item.GetPreferredSize(Size.Empty).Width+item.Margin.Horizontal);
                 int available=bar.ClientSize.Width-bar.Padding.Horizontal-LogicalToDeviceUnits(12);
-                if(Used()>available)foreach(var button in commands)button.Padding=new Padding(1,compact?4:2,1,compact?4:1);
-                foreach(string key in new[]{"arrow_refresh","magnifier","folder","disk","group","tag_red"}){
+                if(Used()>available)foreach(var button in commands)button.Padding=new Padding(1);
+                foreach(string key in new[]{"arrow_refresh","magnifier","folder","disk","group","tag_red","group_add","book_open"}){
                     if(Used()<=available)break;
                     commands.Single(b=>Equals(b.Tag,key)).DisplayStyle=ToolStripItemDisplayStyle.Image;
                 }
             }finally{bar.ResumeLayout();fitting=false;}
         }
-        ClientSizeChanged+=(_,_)=>FitToolbar();
         bar.SizeChanged+=(_,_)=>FitToolbar();
+        DpiChanged+=(_,_)=>FitToolbar();
         discardDraft.AvailableChanged+=(_,_)=>FitToolbar();
         Shown+=(_,_)=>FitToolbar();
         file.DropDownOpening+=(_,_)=>file.DropDownItems[1].Enabled=dirty||editingField!=null;
@@ -142,6 +132,7 @@ internal sealed partial class DirectoryForm
         Rebuild();tree.Focus();
     }
 
+    readonly ToolStripDropDownButton resultOptions=new(L.Details,Art.Icon("application_view_list")){AccessibleName=L.ShowDetails,Visible=false};
     void BuildExplorer(Control panel)
     {
         panel.Padding=new Padding(6,6,0,5);
@@ -166,7 +157,7 @@ internal sealed partial class DirectoryForm
         var nav=Bar();nav.GripStyle=ToolStripGripStyle.Hidden;
         Tool(nav,L.Expand,"bullet_toggle_plus",()=>tree.ExpandAll());
         Tool(nav,L.Collapse,"bullet_toggle_minus",()=>tree.CollapseAll());
-        var options=new ToolStripDropDownButton(L.Details,Art.Icon("application_view_list")){AccessibleName=L.ShowDetails};
+        var options=resultOptions;
         foreach(var name in new[]{L.PhoneAndCity,L.Email,L.Address,L.Dates,L.Compact,L.Categories}){
             var kind=(DetailMode)options.DropDownItems.Count;
             var item=new ToolStripMenuItem(name,Art.Icon(new[]{"telephone","email","map","calendar","group","tag_red"}[(int)kind])){
@@ -198,6 +189,8 @@ internal sealed partial class DirectoryForm
             copyPhone.Enabled=current?.Phones.Count>0;
             copyEmail.Enabled=current?.Emails.Count>0;
         };
+        popup.Items.Add(new ToolStripSeparator());
+        popup.Items.Add(IconChoices());
         tree.NodeMouseClick+=(_,e)=>{if(e.Button==MouseButtons.Right)tree.SelectedNode=e.Node;};
         tree.ContextMenuStrip=popup;
     }
@@ -209,6 +202,7 @@ internal sealed partial class DirectoryForm
     void BuildEditor(){
         var (caption,text)=Office.Caption("","building");
         recordTitle=text;
+        entityIcon=caption.Controls.OfType<PictureBox>().Single();
         identity.ParentRequested+=Reveal;
         identity.CategoriesRequested+=ChooseTags;
         caption.Controls.AddRange([recordState,new Panel{Dock=DockStyle.Right,Width=6,BackColor=Color.Transparent},editIdentity]);
@@ -235,8 +229,8 @@ internal sealed partial class DirectoryForm
             host.Controls.AddRange([input,action]);
             return host;
         }
-        Field(L.Name,legal,0);
-        Field(L.VATIDLabel,WithButton(vat,rs),1);
+        Field(L.VATIDLabel,WithButton(vat,rs),0);
+        Field(L.Name,legal,1);
         Field(L.Brand,trade,2);
         Field(L.Parent,WithButton(parent,goParent),3);
         Luna.LookupState(rs,false,lookupIcon,lookupTips);
