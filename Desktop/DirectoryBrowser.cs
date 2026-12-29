@@ -51,7 +51,7 @@ internal sealed class DirectoryBrowser : Panel
         togglePreview.CheckedChanged+=(_,_)=>UpdatePreview();
         index.Items.AddRange(new ToolStripItem[]{togglePreview,order,allLetters,new ToolStripSeparator()});
         var filters=new Panel{Dock=DockStyle.Fill,BorderStyle=BorderStyle.FixedSingle};
-        var (left,_)=Band.Caption("ფილტრები","folder");
+        var (left,_)=Office.Caption("ფილტრები","folder");
         Groups.ImageList=glyphs;
         if(!Office.Contrast){Groups.DrawMode=TreeViewDrawMode.OwnerDrawText;Groups.DrawNode+=PaintScope;}
         filters.Controls.AddRange([Groups,left]);
@@ -59,7 +59,7 @@ internal sealed class DirectoryBrowser : Panel
         var right=new Panel{Dock=DockStyle.Fill,BorderStyle=BorderStyle.FixedSingle};
         right.SizeChanged+=(_,_)=>preview.Height=LogicalToDeviceUnits(right.Height<LogicalToDeviceUnits(480)?150:164);
         split.Panel2.Controls.Add(right);
-        var (caption,title)=Band.Caption("","application_view_list");
+        var (caption,title)=Office.Caption("","application_view_list");
         heading=title;
         open.Dock=DockStyle.Right;
         open.Click+=(_,_)=>ActivateSelection();

@@ -38,10 +38,10 @@ internal sealed partial class DirectoryForm
         };
         members.ItemActivate+=(_,_)=>OpenMember();
         members.SelectedIndexChanged+=(_,_)=>openMember.Enabled=members.SelectedItems.Count>0;
-        var (heading,memberText)=Band.Caption("","group");
+        var (heading,memberText)=Office.Caption("","group");
         memberHeading=memberText;
         overview.Controls.AddRange([members,actions,heading]);
-        var (title,emptyText)=Band.Caption("","book_open");
+        var (title,emptyText)=Office.Caption("","book_open");
         emptyText.Text="GLGOffice  ·  კლიენტები";
         var box=new Panel{BackColor=Office.Paper,Size=new Size(450,232)};
         var emptyTitle=new Label{Font=Office.Heading,ForeColor=Office.Ink,Height=33,TextAlign=ContentAlignment.MiddleCenter};

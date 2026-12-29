@@ -6,7 +6,7 @@ internal sealed class DirectoryPreview : Panel
     readonly Label name;
     readonly RecordState state=new();
     readonly Label context=new(){Dock=DockStyle.Right,Width=236,AutoEllipsis=true,UseMnemonic=false,BackColor=Color.Transparent,
-        ForeColor=Office.Contrast?SystemColors.ActiveCaptionText:Color.White,Font=Office.Toolbar,TextAlign=ContentAlignment.MiddleRight};
+        ForeColor=Office.Ink,Font=Office.Toolbar,TextAlign=ContentAlignment.MiddleRight};
     readonly ToolStrip categories=new(){Dock=DockStyle.Bottom,GripStyle=ToolStripGripStyle.Hidden,Renderer=Office.Renderer,
         Font=Office.Toolbar,AccessibleName="კატეგორიები",Padding=new Padding(5,2,4,2)};
     readonly ToolTip tips=new();
@@ -19,7 +19,7 @@ internal sealed class DirectoryPreview : Panel
     {
         Dock=DockStyle.Bottom;Height=164;BackColor=Office.Paper;
         AccessibleName="არჩეული კლიენტი";
-        var (header,title)=Band.Caption("","building");
+        var (header,title)=Office.Caption("","building",secondary:true);
         name=title;
         header.Controls.AddRange([context,new Panel{Dock=DockStyle.Right,Width=8,BackColor=Color.Transparent},state]);
         title.BringToFront();

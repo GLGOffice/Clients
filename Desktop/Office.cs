@@ -1,5 +1,3 @@
-using System.Drawing.Drawing2D;
-
 // The palette only affects chrome. Native controls keep system metrics, keyboard
 // cues and system selection colors. In high contrast, defer to Windows throughout.
 internal static class Office
@@ -54,31 +52,11 @@ internal static class Office
         return (Icon)icon.Clone();
     }
     internal static readonly Icon AppIcon=WindowIcon("group");
-}
 
-// A classic pane caption or pale raised command surface.
-internal sealed class Band : Panel
-{
-    readonly bool dark;
-    internal Band(bool dark=false)
+    internal static (PaneHeader,Label) Caption(string text,string icon,bool secondary=false)
     {
-        this.dark=dark;
-        DoubleBuffered=true;
-        ResizeRedraw=true;
-        BackColor=dark?SystemColors.ActiveCaption:Office.PanelColor;
-    }
-    protected override void OnPaintBackground(PaintEventArgs e)
-    {
-        if(Office.Contrast || ClientSize.Width<1 || ClientSize.Height<1){base.OnPaintBackground(e);return;}
-        Luna.Band(e.Graphics,ClientRectangle,dark);
-    }
-
-    internal static (Band,Label) Caption(string text,string icon)
-    {
-        var bar=new Band(true){Dock=DockStyle.Top,Height=35,Padding=new Padding(6,3,5,4)};
-        var label=new Label{AutoEllipsis=true,TextAlign=ContentAlignment.MiddleLeft,
-            UseMnemonic=false,Font=Office.Heading,Dock=DockStyle.Fill,Text=text,BackColor=Color.Transparent,
-            ForeColor=Office.Contrast?SystemColors.ActiveCaptionText:Color.White};
+        var bar=new PaneHeader(secondary);
+        var label=PaneHeader.Title(text);
         bar.Controls.AddRange([label,new PictureBox{Width=26,Dock=DockStyle.Left,
             BackColor=Color.Transparent,Image=Art.Icon(icon),SizeMode=PictureBoxSizeMode.CenterImage}]);
         return (bar,label);

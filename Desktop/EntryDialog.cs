@@ -27,7 +27,7 @@ internal sealed class EntryDialog : Form
         table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));
         table.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,112));
         table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));
-        var banner=new Band{Dock=DockStyle.Top,Height=56,Padding=new Padding(13,3,10,3)};
+        var banner=new PaneHeader(secondary:true){Height=56,Padding=new Padding(13,3,10,3)};
         badge.Image=Art.Large(icon);
         var heading=new Label{Text=title,AutoEllipsis=true,TextAlign=ContentAlignment.MiddleLeft,
             Font=Office.Heading,Dock=DockStyle.Top,Height=28,BackColor=Color.Transparent,UseMnemonic=false};

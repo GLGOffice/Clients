@@ -105,7 +105,7 @@ internal sealed partial class DirectoryForm
         panel.Padding=new Padding(6,6,0,5);
         var box=new Panel{Dock=DockStyle.Fill,BorderStyle=BorderStyle.FixedSingle,BackColor=Office.Wash};
         panel.Controls.Add(box);
-        var (heading,_)=Band.Caption("კლიენტები","group");
+        var (heading,_)=Office.Caption("კლიენტები","group");
         var find=new Panel{Dock=DockStyle.Top,Height=38,Padding=new Padding(7,7,7,5)};
         var clear=new RaisedButton{Dock=DockStyle.Right,Width=26,Text="×",AccessibleName="ძებნის გასუფთავება",UseVisualStyleBackColor=true};
         clear.Click+=(_,_)=>{search.Clear();search.Focus();};
@@ -161,7 +161,7 @@ internal sealed partial class DirectoryForm
     }
 
     void BuildEditor(){
-        var (caption,text)=Band.Caption("","building");
+        var (caption,text)=Office.Caption("","building");
         recordTitle=text;
         identity.ParentRequested+=Reveal;
         identity.CategoriesRequested+=ChooseTags;

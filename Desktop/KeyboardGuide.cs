@@ -7,7 +7,7 @@ internal sealed class KeyboardGuide : Form
         Font=Office.Body;AutoScaleMode=AutoScaleMode.Dpi;BackColor=Office.PanelColor;
         ClientSize=new Size(642,644);MinimumSize=new Size(562,380);
         StartPosition=FormStartPosition.CenterParent;MinimizeBox=false;ShowInTaskbar=false;
-        var (header,_)=Band.Caption("მუშაობა კლიენტებთან","book_open");
+        var (header,_)=Office.Caption("მუშაობა კლიენტებთან","book_open");
         var note=new Label{
             Dock=DockStyle.Top,Height=56,TextAlign=ContentAlignment.MiddleLeft,Padding=new Padding(12,3,10,3),
             BackColor=Office.Wash,ForeColor=Office.Ink,
