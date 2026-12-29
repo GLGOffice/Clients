@@ -409,9 +409,11 @@ internal sealed partial class DirectoryForm
             results.Items[1].Selected=results.Items[1].Focused=true;
             results.Focus();Application.DoEvents();
             Capture(dialog,"-Registry");
-            dialog.AcceptButton!.PerformClick();
+            Check(dialog.Selection?.TaxId=="000000007"&&dialog.UseSelection.Enabled,"Second registry row selected");
+            dialog.UseSelection.PerformClick();
+            Check(dialog.Accepted?.TaxId=="000000007"&&dialog.DialogResult==DialogResult.OK,"Confirm selection");
         });
-        Check(current?.TaxId=="000000007"&&current.Name=="საბურთალოს ფილიალი"&&current.ParentId==branch.Id,"Selected registry name and identifier");
+        Check(current?.TaxId=="000000007"&&current.Name=="საბურთალოს ფილიალი"&&current.ParentId==branch.Id,"Selected registry name and identifier "+current);
         Rebuild();Capture(this,"-New");
         var draftSize=Size;Size=MinimumSize;Application.DoEvents();
         CheckChrome();Check(discardDraft.Available,"Missing discard action");
