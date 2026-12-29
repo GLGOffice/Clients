@@ -8,159 +8,6 @@ on:
 permissions:
   contents: read
 jobs:
-  cleanup:
-    if: github.ref == 'refs/heads/ui/classic-suite' && github.event_name == 'push' && github.repository == 'GLGOffice/Clients'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: write
-    steps:
-      - name: Remove reviewed screenshot attachments from existing prereleases
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | .tag_name as $tag | .assets[] | [.id, .name, $tag] | @tsv' > assets.tsv
-          while read -r id name tag; do
-            [[ "$name" =~ ^(Clients(-[A-Za-z0-9]+)?)\.png$ ]] || exit 1
-            grep -Fxq "$(printf '%s\t%s\t%s' "$id" "$name" "$tag")" assets.tsv || continue
-            echo "Removing $tag/$name ($id)"
-            gh api --method DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$id"
-          done <<'LIST'
-          956032900 Clients-Address.png v1.0.0-beta.9
-          956032895 Clients-Archived.png v1.0.0-beta.9
-          956032909 Clients-Assign.png v1.0.0-beta.9
-          956032901 Clients-CancelDraft.png v1.0.0-beta.9
-          956032897 Clients-Categories.png v1.0.0-beta.9
-          956032950 Clients-Category.png v1.0.0-beta.9
-          956032945 Clients-Created.png v1.0.0-beta.9
-          956032949 Clients-Delete.png v1.0.0-beta.9
-          956032952 Clients-Directory.png v1.0.0-beta.9
-          956032951 Clients-DirectoryCategory.png v1.0.0-beta.9
-          956032998 Clients-DirectoryFind.png v1.0.0-beta.9
-          956033003 Clients-DirectoryIndex.png v1.0.0-beta.9
-          956033004 Clients-DirectorySmall.png v1.0.0-beta.9
-          956033005 Clients-Edit.png v1.0.0-beta.9
-          956033007 Clients-Email.png v1.0.0-beta.9
-          956033042 Clients-Flat.png v1.0.0-beta.9
-          956033048 Clients-InlineBrand.png v1.0.0-beta.9
-          956033045 Clients-InlineEmail.png v1.0.0-beta.9
-          956033047 Clients-InlineInvalid.png v1.0.0-beta.9
-          956033052 Clients-InvalidEmail.png v1.0.0-beta.9
-          956033094 Clients-Keyboard.png v1.0.0-beta.9
-          956033103 Clients-Links.png v1.0.0-beta.9
-          956033118 Clients-Location.png v1.0.0-beta.9
-          956033132 Clients-Lookup.png v1.0.0-beta.9
-          956033133 Clients-ManyTags.png v1.0.0-beta.9
-          956033148 Clients-Map.png v1.0.0-beta.9
-          956033164 Clients-Members.png v1.0.0-beta.9
-          956033171 Clients-Metadata.png v1.0.0-beta.9
-          956033173 Clients-Minimum.png v1.0.0-beta.9
-          956033180 Clients-Modified.png v1.0.0-beta.9
-          956033186 Clients-New.png v1.0.0-beta.9
-          956033203 Clients-NoResults.png v1.0.0-beta.9
-          956033205 Clients-Phone.png v1.0.0-beta.9
-          956033217 Clients-Phones.png v1.0.0-beta.9
-          956033225 Clients-Relationship.png v1.0.0-beta.9
-          956033236 Clients-Search.png v1.0.0-beta.9
-          956033242 Clients-Start.png v1.0.0-beta.9
-          956033243 Clients-Tags.png v1.0.0-beta.9
-          956033259 Clients-Unsaved.png v1.0.0-beta.9
-          956033258 Clients.png v1.0.0-beta.9
-          954618760 Clients-Address.png v1.0.0-beta.8
-          954618758 Clients-Archived.png v1.0.0-beta.8
-          954618749 Clients-Assign.png v1.0.0-beta.8
-          954618756 Clients-CancelDraft.png v1.0.0-beta.8
-          954618759 Clients-Categories.png v1.0.0-beta.8
-          954618791 Clients-Category.png v1.0.0-beta.8
-          954618786 Clients-Created.png v1.0.0-beta.8
-          954618800 Clients-Delete.png v1.0.0-beta.8
-          954618798 Clients-Edit.png v1.0.0-beta.8
-          954618804 Clients-Email.png v1.0.0-beta.8
-          954618850 Clients-Flat.png v1.0.0-beta.8
-          954618854 Clients-InlineBrand.png v1.0.0-beta.8
-          954618855 Clients-InlineEmail.png v1.0.0-beta.8
-          954618853 Clients-InlineInvalid.png v1.0.0-beta.8
-          954618862 Clients-InvalidEmail.png v1.0.0-beta.8
-          954618889 Clients-Keyboard.png v1.0.0-beta.8
-          954618897 Clients-Links.png v1.0.0-beta.8
-          954618893 Clients-Location.png v1.0.0-beta.8
-          954618895 Clients-Lookup.png v1.0.0-beta.8
-          954618908 Clients-ManyTags.png v1.0.0-beta.8
-          954618923 Clients-Map.png v1.0.0-beta.8
-          954618925 Clients-Members.png v1.0.0-beta.8
-          954618935 Clients-Metadata.png v1.0.0-beta.8
-          954618941 Clients-Minimum.png v1.0.0-beta.8
-          954618946 Clients-Modified.png v1.0.0-beta.8
-          954618960 Clients-New.png v1.0.0-beta.8
-          954618964 Clients-NoResults.png v1.0.0-beta.8
-          954618967 Clients-Phone.png v1.0.0-beta.8
-          954618981 Clients-Phones.png v1.0.0-beta.8
-          954618985 Clients-Relationship.png v1.0.0-beta.8
-          954618999 Clients-Search.png v1.0.0-beta.8
-          954619021 Clients-Start.png v1.0.0-beta.8
-          954619050 Clients-Tags.png v1.0.0-beta.8
-          954619049 Clients-Unsaved.png v1.0.0-beta.8
-          954619053 Clients.png v1.0.0-beta.8
-          953178112 Clients-Address.png v1.0.0-beta.7
-          953178107 Clients-CancelDraft.png v1.0.0-beta.7
-          953178113 Clients-Categories.png v1.0.0-beta.7
-          953178105 Clients-Category.png v1.0.0-beta.7
-          953178123 Clients-Created.png v1.0.0-beta.7
-          953178147 Clients-Delete.png v1.0.0-beta.7
-          953178151 Clients-Edit.png v1.0.0-beta.7
-          953178152 Clients-Email.png v1.0.0-beta.7
-          953178164 Clients-Flat.png v1.0.0-beta.7
-          953178173 Clients-InvalidEmail.png v1.0.0-beta.7
-          953178208 Clients-Links.png v1.0.0-beta.7
-          953178215 Clients-Location.png v1.0.0-beta.7
-          953178234 Clients-Lookup.png v1.0.0-beta.7
-          953178228 Clients-Map.png v1.0.0-beta.7
-          953178241 Clients-Members.png v1.0.0-beta.7
-          953178259 Clients-Metadata.png v1.0.0-beta.7
-          953178268 Clients-Minimum.png v1.0.0-beta.7
-          953178270 Clients-Modified.png v1.0.0-beta.7
-          953178283 Clients-New.png v1.0.0-beta.7
-          953178292 Clients-NoResults.png v1.0.0-beta.7
-          953178309 Clients-Phone.png v1.0.0-beta.7
-          953178330 Clients-Phones.png v1.0.0-beta.7
-          953178333 Clients-Relationship.png v1.0.0-beta.7
-          953178352 Clients-Search.png v1.0.0-beta.7
-          953178357 Clients-Start.png v1.0.0-beta.7
-          953178360 Clients-Unsaved.png v1.0.0-beta.7
-          953178373 Clients.png v1.0.0-beta.7
-          951308527 Clients-Address.png v1.0.0-beta.6
-          951308529 Clients-CancelDraft.png v1.0.0-beta.6
-          951308528 Clients-Categories.png v1.0.0-beta.6
-          951308530 Clients-Category.png v1.0.0-beta.6
-          951308526 Clients-Created.png v1.0.0-beta.6
-          951308573 Clients-Delete.png v1.0.0-beta.6
-          951308576 Clients-Email.png v1.0.0-beta.6
-          951308575 Clients-Flat.png v1.0.0-beta.6
-          951308577 Clients-InvalidEmail.png v1.0.0-beta.6
-          951308587 Clients-Links.png v1.0.0-beta.6
-          951308612 Clients-Location.png v1.0.0-beta.6
-          951308625 Clients-Lookup.png v1.0.0-beta.6
-          951308622 Clients-Map.png v1.0.0-beta.6
-          951308624 Clients-Members.png v1.0.0-beta.6
-          951308647 Clients-Metadata.png v1.0.0-beta.6
-          951308662 Clients-Modified.png v1.0.0-beta.6
-          951308666 Clients-New.png v1.0.0-beta.6
-          951308668 Clients-NoResults.png v1.0.0-beta.6
-          951308671 Clients-Phone.png v1.0.0-beta.6
-          951308690 Clients-Phones.png v1.0.0-beta.6
-          951308708 Clients-Relationship.png v1.0.0-beta.6
-          951308719 Clients-Search.png v1.0.0-beta.6
-          951308720 Clients-Start.png v1.0.0-beta.6
-          951308724 Clients-Unsaved.png v1.0.0-beta.6
-          951308730 Clients.png v1.0.0-beta.6
-          949210218 Clients-Categories.png v1.0.0-beta.5
-          949210222 Clients.png v1.0.0-beta.5
-          948927647 Clients-Categories.png v1.0.0-beta.4
-          948927644 Clients.png v1.0.0-beta.4
-          946326782 Clients.png v1.0.0-beta.3
-          LIST
   build:
     runs-on: windows-latest
     outputs:
@@ -186,11 +33,17 @@ jobs:
         run: |
           $v = "${{ steps.version.outputs.version }}"
           New-Item -Type Directory artifacts/dist | Out-Null
-          dotnet artifacts/app/GLGOffice.Clients.Desktop.dll --ui-smoke
-          if (Test-Path ui-error.txt) { Get-Content ui-error.txt; exit 1 }
-          if ($LASTEXITCODE) { exit 1 }
-          New-Item -Type Directory artifacts/screens | Out-Null
-          Move-Item Clients*.png artifacts/screens/
+          foreach ($code in @('ka','en')) {
+            $flags = @('--ui-smoke')
+            if ($code -eq 'en') { $flags += '--english' }
+            dotnet artifacts/app/GLGOffice.Clients.Desktop.dll @flags
+            if (Test-Path ui-error.txt) { Get-Content ui-error.txt; exit 1 }
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            New-Item -Type Directory "artifacts/screens/$code" -Force | Out-Null
+            Move-Item Clients*.png "artifacts/screens/$code/"
+          }
+          $missing = Compare-Object (Get-ChildItem artifacts/screens/ka -Name) (Get-ChildItem artifacts/screens/en -Name)
+          if ($missing) { $missing; throw 'Mismatched screenshot sets' }
           Copy-Item README.md,CHANGELOG.md,CREDITS.txt artifacts/app/
           dotnet pack src/GLGOffice.Clients --no-build -c Release -o artifacts/dist
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
@@ -201,7 +54,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Clients-screens
-          path: artifacts/screens/*.png
+          path: artifacts/screens/
           retention-days: 7
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
@@ -241,4 +94,3 @@ jobs:
           flags=()
           if [[ "$VERSION" == *-* ]]; then flags+=(--prerelease --latest=false); else flags+=(--verify-tag); fi
           gh release create "$tag" dist/* --target "$GITHUB_SHA" --title "GLGOffice.Clients $VERSION" --notes-file notes.md "${flags[@]}"
-

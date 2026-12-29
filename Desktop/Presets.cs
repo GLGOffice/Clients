@@ -16,8 +16,8 @@ internal sealed partial class DirectoryForm
     internal static string Normalize(string text,string country){
         PhoneNumber n;
         try{n=PhoneUtil.Parse(text,country);}
-        catch(NumberParseException){throw new InvalidDataException("შეამოწმეთ ნომერი და ქვეყანა.");}
-        if(!PhoneUtil.IsValidNumber(n)||n.HasExtension)throw new InvalidDataException("შეამოწმეთ ნომერი და ქვეყანა.");
+        catch(NumberParseException){throw new InvalidDataException(L.CheckThePhoneNumberAndCountry);}
+        if(!PhoneUtil.IsValidNumber(n)||n.HasExtension)throw new InvalidDataException(L.CheckThePhoneNumberAndCountry);
         return PhoneUtil.Format(n,PhoneNumberFormat.E164);
     }
     void Page(string name,string icon,params string[] headers){
@@ -36,28 +36,28 @@ internal sealed partial class DirectoryForm
         var tools=Bar();tools.GripStyle=ToolStripGripStyle.Hidden;
         int Selected()=>list.SelectedIndices.Count>0?list.SelectedIndices[0]:-1;
         void Edit(){if(Selected()>=0)Change(index,Selected());}
-        Tool(tools,"დამატება","add",()=>Change(index,-1));Tool(tools,"თვისებები","application_form_edit",Edit);
-        Tool(tools,"წაშლა","delete",()=>{
+        Tool(tools,L.Add,"add",()=>Change(index,-1));Tool(tools,L.Properties,"application_form_edit",Edit);
+        Tool(tools,L.Delete,"delete",()=>{
             int i=Selected();if(i<0||current==null)return;
-            using var prompt=new DecisionDialog(name,"წაიშალოს არჩეული ჩანაწერი?",current.Name+Environment.NewLine+
-                list.Items[i].ToolTipText,"წაშლა","delete");
+            using var prompt=new DecisionDialog(name,L.DeleteTheSelectedEntryLabel,current.Name+Environment.NewLine+
+                list.Items[i].ToolTipText,L.Delete,"delete");
             if(prompt.ShowDialog(this)!=DialogResult.Yes)return;
             var records=RowsFor(current,index);records.RemoveAt(i);
             if(index<3&&records.Count>0&&!records.Cast<Contact>().Any(x=>x.IsPrimary))((Contact)records[0]!).IsPrimary=true;
             ChangedRows();
         });
         ToolStripButton? primary=null;
-        if(index<3)primary=Tool(tools,"ძირითადი","star",()=>{
+        if(index<3)primary=Tool(tools,L.Primary,"star",()=>{
             if(Selected()<0||current==null)return;
             var rows=RowsFor(current,index);
             foreach(Contact x in rows)x.IsPrimary=x==rows[Selected()];
             ChangedRows();
         });
         tools.Items.Add(new ToolStripSeparator());
-        var copy=Tool(tools,"კოპირება","page_copy",()=>{
+        var copy=Tool(tools,L.Copy,"page_copy",()=>{
             if(Selected()>=0)Clipboard.SetText(list.Items[Selected()].SubItems[1].Text);
         });
-        if(index==4)Tool(tools,"გადასვლა","link",()=>{
+        if(index==4)Tool(tools,L.GoTo,"link",()=>{
             int i=Selected();
             if(i<0||current==null)return;
             var target=db.Clients.Records.First(x=>x.Id==current.Links[i].TargetId);
@@ -70,8 +70,8 @@ internal sealed partial class DirectoryForm
         }
         refreshActions.Add(UpdateActions);
         list.SelectedIndexChanged+=(_,_)=>UpdateActions();UpdateActions();
-        var quick=Tool(tools,"შეცვლა (F2)","pencil",()=>StartRow(list));
-        quick.ToolTipText=quick.AccessibleName="ადგილზე შეცვლა (F2)";
+        var quick=Tool(tools,L.InlineEdit,"pencil",()=>StartRow(list));
+        quick.ToolTipText=quick.AccessibleName=L.EditInPlaceF2;
         UpdateActions();
         list.KeyDown+=(_,e)=>{
             if(e.KeyData==(Keys.Control|Keys.C)){copy.PerformClick();e.SuppressKeyPress=true;}
@@ -87,7 +87,7 @@ internal sealed partial class DirectoryForm
             var tab=recordTabs[i];
             list.Items.Clear();
             refreshActions[i]();
-            var caption=i switch{0=>"ტელ.",3=>"ველები",_=>tab.Tag};
+            var caption=i switch{0=>L.PhoneTab,3=>L.Fields,_=>tab.Tag};
             tab.Text=$"{caption} ({(current==null?0:RowsFor(current,i).Count)})";
             if(current==null)continue;
             foreach(var item in RowsFor(current,i)){
@@ -119,44 +119,44 @@ internal sealed partial class DirectoryForm
         var c=current;if(c==null)return;
         var rows=RowsFor(c,kind);
         object? old=index<0?null:rows[index];
-        using var dialog=new EntryDialog((string)recordTabs[kind].Tag!+(index<0?"  •  დამატება":"  •  შეცვლა"),recordTabs[kind].ImageKey!,c.ToString(),kind==2);
-        var label=dialog.Field(kind==3?"ველი":"ნიშნული",old switch{Contact x=>x.Label,Fact f=>f.Key,Relationship l=>l.Label,_=>null});
+        using var dialog=new EntryDialog((string)recordTabs[kind].Tag!+(index<0?L.AddEntrySuffix:L.EditEntrySuffix),recordTabs[kind].ImageKey!,c.ToString(),kind==2);
+        var label=dialog.Field(kind==3?L.Field:L.Label,old switch{Contact x=>x.Label,Fact f=>f.Key,Relationship l=>l.Label,_=>null});
         void Unique(string text){
-            if(string.IsNullOrWhiteSpace(text)){label.Focus();throw new InvalidDataException("შეავსეთ ველი • "+label.AccessibleName);}
+            if(string.IsNullOrWhiteSpace(text)){label.Focus();throw new InvalidDataException(L.MissingValue+label.AccessibleName);}
             if(kind!=4&&rows.Cast<object>().Any(r=>r!=old&&string.Equals(r is Fact f?f.Key:((Contact)r).Label,text.Trim(),StringComparison.OrdinalIgnoreCase)))
-                throw new InvalidDataException("ნიშნული მეორდება");
+                throw new InvalidDataException(L.ThisLabelIsAlreadyInUseLabel);
         }
         object? result=null;
         if(kind==3){
-            var value=dialog.Field("მნიშვნელობა",(old as Fact)?.Value);
+            var value=dialog.Field(L.Value,(old as Fact)?.Value);
             if(!dialog.Accept(this,()=>{Unique(label.Text);result=new Fact{Key=label.Text.Trim(),Value=Required(value)};}))return;
         }else if(kind==4){
-            var target=MenuList("კლიენტი");
+            var target=MenuList(L.Client);
             foreach(var other in db.Clients.Records.Where(x=>x!=c).OrderBy(x=>x.Name))target.Items.Add(other);
             if(old is Relationship link)target.SelectedItem=db.Clients.Records.Find(x=>x.Id==link.TargetId);
-            dialog.Row("კლიენტი",target);
+            dialog.Row(L.Client,target);
             if(!dialog.Accept(this,()=>{
                 Unique(label.Text);
-                if(target.SelectedItem is not Client dest||c.Links.Any(x=>x!=old&&x.TargetId==dest.Id&&x.Label==label.Text.Trim()))throw new InvalidDataException("აირჩიეთ სხვა კლიენტი");
+                if(target.SelectedItem is not Client dest||c.Links.Any(x=>x!=old&&x.TargetId==dest.Id&&x.Label==label.Text.Trim()))throw new InvalidDataException(L.ChooseADifferentClient);
                 result=new Relationship{Label=label.Text.Trim(),TargetId=dest.Id};
             }))return;
         }else{
             var before=old as Contact;
-            using var primary=new CheckBox{Text="ძირითადი",Checked=rows.Count==0||before?.IsPrimary==true,Enabled=rows.Count!=0&&before?.IsPrimary!=true};
+            using var primary=new CheckBox{Text=L.Primary,Checked=rows.Count==0||before?.IsPrimary==true,Enabled=rows.Count!=0&&before?.IsPrimary!=true};
 
             ComboBox? region=null;
             if(kind==0){
-                region=MenuList("ქვეყანა");
+                region=MenuList(L.Country);
                 string iso=before==null?"GE":PhoneCountry(before.Value);
                 foreach(var k in PhoneUtil.GetSupportedRegions().Order()){
                     string country;try{country=new System.Globalization.RegionInfo(k).EnglishName;}catch(ArgumentException){country=k;}
                     int j=region.Items.Add($"{k}   +{PhoneUtil.GetCountryCodeForRegion(k)}   {country}");if(k==iso)region.SelectedIndex=j;
                 }
                 if(region.SelectedIndex<0)region.SelectedIndex=0;
-                dialog.Row("ქვეყანა",region);
+                dialog.Row(L.Country,region);
             }
             var value=dialog.Field((string)recordTabs[kind].Tag!,kind==0&&before!=null?PhoneText(before.Value):before?.Value);
-            var person=dialog.Field("პირი",before?.Person);
+            var person=dialog.Field(L.Person,before?.Person);
             if(kind==0)value.Leave+=(_,_)=>{try{value.Text=PhoneText(Normalize(value.Text,region!.Text[..2]));}catch(Exception){}};
             dialog.Primary(primary);
             AddressFields? address=kind==2?new AddressFields(dialog,value,before as Address):null;
@@ -165,7 +165,7 @@ internal sealed partial class DirectoryForm
                 Contact entry=address?.Build()??new Contact();
                 entry.IsPrimary=primary.Checked;entry.Label=label.Text.Trim();entry.Person=Optional(person.Text);
                 entry.Value=kind==0?Normalize(Required(value),region!.Text[..2]):Required(value);
-                if(kind==1&&!Client.ValidEmail(entry.Value)){value.Focus();throw new InvalidDataException("არასწორი ელფოსტა");}
+                if(kind==1&&!Client.ValidEmail(entry.Value)){value.Focus();throw new InvalidDataException(L.InvalidEmail);}
                 result=entry;
             }))return;
             if(primary.Checked)foreach(Contact x in rows)x.IsPrimary=false;
@@ -173,5 +173,5 @@ internal sealed partial class DirectoryForm
         if(index<0)rows.Add(result);else rows[index]=result;
         ChangedRows(index<0?rows.Count-1:index);
     }
-    static string Required(TextBox t)=>Optional(t.Text)??throw new InvalidDataException("შეავსეთ ველი • "+t.AccessibleName);
+    static string Required(TextBox t)=>Optional(t.Text)??throw new InvalidDataException(L.MissingValue+t.AccessibleName);
 }

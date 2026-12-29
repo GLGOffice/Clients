@@ -8,7 +8,7 @@ internal sealed partial class DirectoryForm
     readonly PictureBox emptyImage=new(){SizeMode=PictureBoxSizeMode.CenterImage,Size=new Size(48,47)};
     readonly ListView members = new(){
         View=View.Details, FullRowSelect=true, MultiSelect=false, HideSelection=false,
-        Dock=DockStyle.Fill, SmallImageList=Art.Icons, AccessibleName="ჯგუფის წევრები",
+        Dock=DockStyle.Fill, SmallImageList=Art.Icons, AccessibleName=L.GroupMembers,
         HeaderStyle=ColumnHeaderStyle.Nonclickable
     };
     readonly Panel empty = new(){Dock=DockStyle.Fill,BackColor=Office.Paper,BorderStyle=BorderStyle.FixedSingle};
@@ -24,11 +24,11 @@ internal sealed partial class DirectoryForm
         Office.Dress(members);
         var actions=Bar();
         actions.GripStyle=ToolStripGripStyle.Hidden;
-        openMember=Tool(actions,"გახსნა","folder",OpenMember);
-        editGroup=Tool(actions,"კატეგორიის შეცვლა","pencil",()=>{
+        openMember=Tool(actions,L.Open,"folder",OpenMember);
+        editGroup=Tool(actions,L.EditCategory,"pencil",()=>{
             if(tree.SelectedNode is SectionNode { Category: {} cat })EditCategory(cat);
         });
-        foreach(string caption in new[]{"კლიენტი","ს/კ","ტელეფონი","ქალაქი"})members.Columns.Add(caption);
+        foreach(string caption in new[]{L.Client,L.VATID,L.Phone,L.City})members.Columns.Add(caption);
         members.Resize+=(_,_)=>{
             int w=Math.Max(500,members.ClientSize.Width-5);
             members.Columns[0].Width=w*37/100;
@@ -42,7 +42,7 @@ internal sealed partial class DirectoryForm
         memberHeading=memberText;
         overview.Controls.AddRange([members,actions,heading]);
         var (title,emptyText)=Office.Caption("","book_open");
-        emptyText.Text="GLGOffice  ·  კლიენტები";
+        emptyText.Text=L.DirectoryHeading;
         var box=new Panel{BackColor=Office.Paper,Size=new Size(450,232)};
         var emptyTitle=new Label{Font=Office.Heading,ForeColor=Office.Ink,Height=33,TextAlign=ContentAlignment.MiddleCenter};
         emptyHeading=emptyTitle;
@@ -98,16 +98,16 @@ internal sealed partial class DirectoryForm
         else
         {
             bool filter=search.TextLength>0;
-            emptyHeading.Text=filter?"შედეგები ვერ მოიძებნა":folder==null?"კლიენტების ცნობარი":"ახალი ცნობარი";
+            emptyHeading.Text=filter?L.NoResults:folder==null?L.ClientDirectory:L.NewDirectory;
             if(emptyImage.Tag is not bool wasFilter||wasFilter!=filter){
                 emptyImage.Tag=filter;
                 emptyImage.Image?.Dispose();
                 emptyImage.Image=Art.Large(filter?"magnifier":"folder");
             }
-            hint.Text=filter ? "სცადეთ სხვა სახელი, ს/კ ან ტელეფონის ნომერი." :
-                folder==null ? "აირჩიეთ საქაღალდე კლიენტების გასახსნელად ან ახალი სიის შესაქმნელად." :
-                    "სია ცარიელია. დაამატეთ პირველი კლიენტი.";
-            start.Text=filter ? "ძებნის გასუფთავება" : folder==null ? "გახსნა (Ctrl+O)" : "ახალი კლიენტი (Ctrl+N)";
+            hint.Text=filter ? L.TryAnotherNameVATIDOrPhone :
+                folder==null ? L.ChooseAFolderToOpenYourClients :
+                    L.NoClientsYetAddTheFirstClient;
+            start.Text=filter ? L.ClearSearch : folder==null ? L.OpenCtrlO : L.NewClientCtrlN;
             string icon=filter?"delete":folder==null?"folder":"user_add";
             if(!Equals(start.Tag,icon)){
                 start.Tag=icon;start.Image?.Dispose();start.Image=Art.Icon(icon);

@@ -295,9 +295,9 @@ internal sealed partial class DirectoryForm
         tabs.SelectedTab=recordTabs[1];
         DialogShot("-InvalidEmail",()=>Change(1,0),form=>{
             var fields=form.Controls.OfType<TableLayoutPanel>().Single().Controls.OfType<TextBox>();
-            fields.Single(f=>f.AccessibleName=="ელფოსტა").Text="office@";
+            fields.Single(f=>f.AccessibleName==L.Email).Text="office@";
             form.AcceptButton!.PerformClick();
-            Check(form.DialogResult==DialogResult.None&&form.Controls.OfType<Label>().Any(l=>l.Text.Contains("ელფოსტა")),"Email validation");
+            Check(form.DialogResult==DialogResult.None&&form.Controls.OfType<Label>().Any(l=>l.Text.Contains(L.Email,StringComparison.OrdinalIgnoreCase)),"Email validation");
         });
         Check(root.Emails[0].Value=="office@example.org","Preserve original email");
         DialogShot("-Category",()=>EditCategory(db.Categories.Records[0]));
@@ -356,7 +356,7 @@ internal sealed partial class DirectoryForm
         Check(FinishField(true)&&root.Phones[0].Value=="+995555123457","Inline normalized phone");
         identity.Trader.PerformClick();inline.Input.Text="New brand";
         Check(FinishField(true)&&root.TradeName=="New brand"&&trade.Text==root.TradeName,"Commit and rebind brand");
-        Check(recordState.Text=="შეცვლილი","Change badge");
+        Check(recordState.Text==L.Modified,"Change badge");
         identity.Trader.PerformClick();inline.Input.Text="Still pending";
         tree.Focus();Application.DoEvents();
         Check(root.TradeName=="Still pending"&&!inline.Visible,"Valid focus change commits");

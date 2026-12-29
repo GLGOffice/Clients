@@ -6,29 +6,29 @@ internal sealed class DirectoryBrowser : Panel
     readonly Label heading;
     readonly ImageList glyphs=new(){ColorDepth=ColorDepth.Depth32Bit};
     internal readonly TreeView Groups=new(){Dock=DockStyle.Fill,HideSelection=false,ShowNodeToolTips=true,ItemHeight=27,
-        FullRowSelect=true,ShowLines=false,Indent=16,BorderStyle=BorderStyle.None,AccessibleName="ფილტრები"};
+        FullRowSelect=true,ShowLines=false,Indent=16,BorderStyle=BorderStyle.None,AccessibleName=L.Filters};
     internal readonly ListView Results=new(){Dock=DockStyle.Fill,FullRowSelect=true,View=View.Details,MultiSelect=false,
-        HideSelection=false,AccessibleName="კლიენტების სია",ShowItemToolTips=true,HeaderStyle=ColumnHeaderStyle.Clickable};
-    internal readonly ComboBox Field=new(){DropDownStyle=ComboBoxStyle.DropDownList,Width=154,AccessibleName="საძიებო ველი",Dock=DockStyle.Left};
-    internal readonly TextBox Search=new(){Dock=DockStyle.Fill,AccessibleName="ძებნა ცნობარში"};
+        HideSelection=false,AccessibleName=L.ClientList,ShowItemToolTips=true,HeaderStyle=ColumnHeaderStyle.Clickable};
+    internal readonly ComboBox Field=new(){DropDownStyle=ComboBoxStyle.DropDownList,Width=154,AccessibleName=L.SearchField,Dock=DockStyle.Left};
+    internal readonly TextBox Search=new(){Dock=DockStyle.Fill,AccessibleName=L.FindInDirectory};
     readonly ToolStrip index=new(){Renderer=Office.Renderer,GripStyle=ToolStripGripStyle.Hidden,Font=Office.Toolbar,
-        Dock=DockStyle.Top,Padding=new Padding(4,1,4,1),AccessibleName="ანბანი"};
+        Dock=DockStyle.Top,Padding=new Padding(4,1,4,1),AccessibleName=L.Alphabet};
     readonly ToolStrip extraIndex=new(){Renderer=Office.Renderer,GripStyle=ToolStripGripStyle.Hidden,Font=Office.Toolbar,
-        Dock=DockStyle.Top,Padding=new Padding(64,1,4,1),Visible=false,AccessibleName="ანბანის გაგრძელება"};
+        Dock=DockStyle.Top,Padding=new Padding(64,1,4,1),Visible=false,AccessibleName=L.MoreLetters};
     readonly List<ToolStripButton> letters=[];
     internal bool LettersVisible=>letters.Count>0&&letters.All(b=>b.Placement==ToolStripItemPlacement.Main);
     readonly Label noResults=new(){BackColor=Office.Paper,ForeColor=Office.Subtle,Font=Office.Bold,TextAlign=ContentAlignment.MiddleCenter,
-        Text="შედეგები ვერ მოიძებნა",Dock=DockStyle.Fill};
+        Text=L.NoResults,Dock=DockStyle.Fill};
     readonly DirectoryPreview preview=new();
-    readonly Button reset=Office.Button("გასუფთავება","cancel",125);
-    readonly ToolStripButton allLetters=new("ყველა");
-    readonly ToolStripButton togglePreview=new("დეტალები",Art.Icon("application_form_edit")){
+    readonly Button reset=Office.Button(L.Clear,"cancel",125);
+    readonly ToolStripButton allLetters=new(L.All);
+    readonly ToolStripButton togglePreview=new(L.Details,Art.Icon("application_form_edit")){
         CheckOnClick=true,Checked=true,Alignment=ToolStripItemAlignment.Right,Overflow=ToolStripItemOverflow.Never,
-        ToolTipText="დეტალების ჩვენება  (Alt+P)",AccessibleName="დეტალების ჩვენება"};
-    readonly ToolStripDropDownButton order=new("სორტირება",Art.Icon("arrow_down")){
-        Alignment=ToolStripItemAlignment.Right,Overflow=ToolStripItemOverflow.Never,AccessibleName="სორტირება"};
+        ToolTipText=L.ShowDetailsAltP,AccessibleName=L.ShowDetails};
+    readonly ToolStripDropDownButton order=new(L.Sort,Art.Icon("arrow_down")){
+        Alignment=ToolStripItemAlignment.Right,Overflow=ToolStripItemOverflow.Never,AccessibleName=L.Sort};
     internal Func<Guid,bool>? IsDraft,IsChanged;
-    readonly Button open=Office.Button("ბარათი (F11)","book_open",136);
+    readonly Button open=Office.Button(L.CardF11,"book_open",136);
     readonly SplitContainer split=new(){Dock=DockStyle.Fill,Width=1010,SplitterDistance=217,FixedPanel=FixedPanel.Panel1,
         Panel1MinSize=185,Panel2MinSize=640,SplitterWidth=5};
     bool binding;
@@ -46,12 +46,12 @@ internal sealed class DirectoryBrowser : Panel
         Size=new Size(1010,570);Dock=DockStyle.Fill;Padding=new Padding(6);BackColor=Office.PanelColor;Visible=false;
         foreach(var titleText in DirectoryPresenter.Headings){
             int column=order.DropDownItems.Count;
-            order.DropDownItems.Add(titleText,null,(_,_)=>{SortBy(column);FocusResults();});
+            order.DropDownItems.Add(titleText,Art.Icon(new[]{"group","key","map","telephone","email"}[column]),(_,_)=>{SortBy(column);FocusResults();});
         }
         togglePreview.CheckedChanged+=(_,_)=>UpdatePreview();
         index.Items.AddRange(new ToolStripItem[]{togglePreview,order,allLetters,new ToolStripSeparator()});
         var filters=new Panel{Dock=DockStyle.Fill,BorderStyle=BorderStyle.FixedSingle};
-        var (left,_)=Office.Caption("ფილტრები","folder");
+        var (left,_)=Office.Caption(L.Filters,"folder");
         Groups.ImageList=glyphs;
         if(!Office.Contrast){Groups.DrawMode=TreeViewDrawMode.OwnerDrawText;Groups.DrawNode+=PaintScope;}
         filters.Controls.AddRange([Groups,left]);
@@ -173,6 +173,17 @@ internal sealed class DirectoryBrowser : Panel
         var found=Groups.Nodes.Find(key,true).FirstOrDefault();
         if(found!=null){Groups.SelectedNode=found;found.EnsureVisible();}
     }
+    internal void RestoreLayout(DirectoryBrowser old)
+    {
+        binding=true;
+        try{
+            group=old.group;letter=old.letter;sort=old.sort;reverse=old.reverse;
+            Field.SelectedIndex=old.Field.SelectedIndex;
+            Search.Text=old.Search.Text;
+            togglePreview.Checked=old.togglePreview.Checked;
+            split.SplitterDistance=old.split.SplitterDistance;
+        }finally{binding=false;}
+    }
     internal void Bind(DirectoryStore db,Guid? preferred,bool clear)
     {
         binding=true;Groups.BeginUpdate();
@@ -180,11 +191,11 @@ internal sealed class DirectoryBrowser : Panel
             if(clear){Search.Clear();Field.SelectedIndex=0;sort=0;reverse=false;letter="";group="all";}
             presenter.Bind(db);
             Groups.Nodes.Clear();glyphs.Images.Clear();_=glyphs.Handle;
-            foreach(string key in new[]{"group","accept","book_open","building","user","bullet_error","tag","tag_red","map","folder"}){
+            foreach(string key in new[]{"group","accept","box","building","user","bullet_error","tag","tag_red","map","folder"}){
                 using var bitmap=Art.Icon(key);glyphs.Images.Add(key,bitmap);
             }
-            var byTag=new TreeNode("კატეგორიები"){ImageKey="tag_red",SelectedImageKey="tag_red"};
-            var byCity=new TreeNode("ქალაქები"){ImageKey="map",SelectedImageKey="map"};
+            var byTag=new TreeNode(L.Categories){ImageKey="tag_red",SelectedImageKey="tag_red"};
+            var byCity=new TreeNode(L.Cities){ImageKey="map",SelectedImageKey="map"};
             foreach(var scope in presenter.Groups){
                 string icon=scope.Icon;
                 if(scope.Key is "tagged" or "located"){
@@ -235,7 +246,7 @@ internal sealed class DirectoryBrowser : Panel
             foreach(var old in letters)old.Dispose();
             letters.Clear();extraIndex.Visible=false;
             foreach(string key in data.Initials){
-                var jump=new ToolStripButton(key){Tag=key,AccessibleName="სახელი იწყება  "+key,
+                var jump=new ToolStripButton(key){Tag=key,AccessibleName=L.InitialPrefix+key,
                     AutoSize=false,Size=new Size(LogicalToDeviceUnits(24),LogicalToDeviceUnits(22)),Margin=Padding.Empty,
                     Font=Office.Bold};
                 jump.Click+=(_,_)=>Jump(key);letters.Add(jump);
@@ -259,11 +270,11 @@ internal sealed class DirectoryBrowser : Panel
             foreach(var row in data.Rows){
                 var cells=row.Cells;
                 var item=new ListViewItem(cells){Tag=row,ToolTipText=string.Join("  ·  ",cells.Where(x=>x!="")),
-                    ImageKey=row.Client.Archived?"book_open":row.Client.ParentId==null?"building":"user"};
+                    ImageKey=row.Client.Archived?"box":row.Client.ParentId==null?"building":"user"};
                 if(row.Client.Archived){
                     item.ForeColor=Office.Subtle;
-                    item.Text="(არქივი)  "+item.Text;
-                    item.ToolTipText+="  ·  არქივი";
+                    item.Text=L.ArchivePrefix+item.Text;
+                    item.ToolTipText+=L.ArchiveSuffix;
                 }
                 Office.Stripe(Results,item);
                 if(row.Client.Id==preferred)picked=item;

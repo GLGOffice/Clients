@@ -8,7 +8,7 @@ internal sealed class DirectoryPreview : Panel
     readonly Label context=new(){Dock=DockStyle.Right,Width=236,AutoEllipsis=true,UseMnemonic=false,BackColor=Color.Transparent,
         ForeColor=Office.Ink,Font=Office.Toolbar,TextAlign=ContentAlignment.MiddleRight};
     readonly ToolStrip categories=new(){Dock=DockStyle.Bottom,GripStyle=ToolStripGripStyle.Hidden,Renderer=Office.Renderer,
-        Font=Office.Toolbar,AccessibleName="კატეგორიები",Padding=new Padding(5,2,4,2)};
+        Font=Office.Toolbar,AccessibleName=L.Categories,Padding=new Padding(5,2,4,2)};
     readonly ToolTip tips=new();
     readonly Button[] values=new Button[4];
     readonly Label[] labels=new Label[4];
@@ -18,7 +18,7 @@ internal sealed class DirectoryPreview : Panel
     internal DirectoryPreview()
     {
         Dock=DockStyle.Bottom;Height=164;BackColor=Office.Paper;
-        AccessibleName="არჩეული კლიენტი";
+        AccessibleName=L.SelectedClient;
         var (header,title)=Office.Caption("","building",secondary:true);
         name=title;
         header.Controls.AddRange([context,new Panel{Dock=DockStyle.Right,Width=8,BackColor=Color.Transparent},state]);
@@ -27,7 +27,7 @@ internal sealed class DirectoryPreview : Panel
         info.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,128));
         info.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,59));
         info.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,41));
-        string[] titles=["ს/კ","ტელეფონი","ელფოსტა","მისამართი"];
+        string[] titles=[L.VATID,L.Phone,L.Email,L.Address];
         string[] icons=["key","telephone","email","house"];
         for(int i=0;i<4;i++){
             info.RowStyles.Add(new RowStyle(SizeType.Percent,25));
@@ -36,7 +36,7 @@ internal sealed class DirectoryPreview : Panel
             label.Controls.Add(new PictureBox{Image=Art.Icon(icons[i]),Location=new Point(1,3),Size=new Size(16,16),SizeMode=PictureBoxSizeMode.Zoom});
             var button=values[i]=new RaisedButton{Dock=DockStyle.Fill,Margin=Padding.Empty,Quiet=true,Image=Art.Icon("page_copy"),
                 TextImageRelation=TextImageRelation.ImageBeforeText,TextAlign=ContentAlignment.MiddleLeft,
-                BackColor=Office.Paper,Font=Office.Bold,AccessibleDescription=titles[i]+" • კოპირება"};
+                BackColor=Office.Paper,Font=Office.Bold,AccessibleDescription=titles[i]+L.CopySuffix};
             button.Click+=(_,_)=>{if(button.Tag is string value)CopyRequested?.Invoke(value);};
             var extra=labels[i]=new Label{AutoEllipsis=true,UseMnemonic=false,ForeColor=Office.Subtle,Font=Office.Toolbar,
                 TextAlign=ContentAlignment.MiddleLeft,Dock=DockStyle.Fill};
@@ -52,25 +52,25 @@ internal sealed class DirectoryPreview : Panel
         var client=row.Client;
         name.Text=row.Cells[0];
         context.Text=row.Match!=""?row.Match:row.Parent!=""?row.Parent:client.TradeName??"";
-        if(draft)state.Display("ახალი",Luna.Blue);
-        else if(client.Archived)state.Display("არქივი",Luna.Slate);
-        else if(changed)state.Display("შეცვლილი",Luna.Amber);
-        else state.Display("აქტიური",Luna.Green);
+        if(draft)state.Display(L.New,Luna.Blue);
+        else if(client.Archived)state.Display(L.Archived,Luna.Slate);
+        else if(changed)state.Display(L.Modified,Luna.Amber);
+        else state.Display(L.Active,Luna.Green);
 
         void Set(int index,FindField field,string? raw,string? text,string detail){
             var button=(RaisedButton)values[index];
             bool matched=row.MatchedField==field;
             button.Tint=matched?Color.FromArgb(255,206,95):null;
             button.Invalidate();
-            button.AccessibleName=(matched?"ნაპოვნია • ":"")+(text??"—");
+            button.AccessibleName=(matched?L.MatchPrefix:"")+(text??"—");
             button.Enabled=!string.IsNullOrWhiteSpace(raw);button.Tag=raw;
             button.Text=button.Enabled?text:"—";
             labels[index].Text=detail;
-            tips.SetToolTip(button,button.Enabled?"კოპირება  •  "+raw:"");
+            tips.SetToolTip(button,button.Enabled?L.CopyPrefix+raw:"");
         }
         static string Details(Contact? c)=>c==null?"":string.Join("  ·  ",
-            new[]{c.Label,c.Person,c.IsPrimary?"მთავარი":null}.Where(x=>!string.IsNullOrWhiteSpace(x)));
-        Set(0,FindField.TaxId,client.TaxId,client.TaxId,client.IsTaxPayer switch{true=>"გადასახადის გადამხდელი",false=>"არ არის გადამხდელი",_=>""});
+            new[]{c.Label,c.Person,c.IsPrimary?L.Primary:null}.Where(x=>!string.IsNullOrWhiteSpace(x)));
+        Set(0,FindField.TaxId,client.TaxId,client.TaxId,client.IsTaxPayer switch{true=>L.Taxpayer,false=>L.NotATaxpayer,_=>""});
         Set(1,FindField.Phone,row.Phone?.Value,row.Number,Details(row.Phone));
         Set(2,FindField.Email,row.Email?.Value,row.Email?.Value,Details(row.Email));
         string? address=row.Address?.Value??client.Address??client.City;
@@ -78,10 +78,10 @@ internal sealed class DirectoryPreview : Panel
 
         categories.SuspendLayout();
         ClearTags();
-        categories.Items.Add(new ToolStripLabel(row.Categories.Length>0?"კატეგორიები":"კატეგორიის გარეშე"){ForeColor=Office.Ink});
+        categories.Items.Add(new ToolStripLabel(row.Categories.Length>0?L.Categories:L.Uncategorized){ForeColor=Office.Ink});
         foreach(var tag in row.Categories){
             var item=new ToolStripButton(tag.Label.Replace("&","&&"),TagArt.Paint(Art.ColorOf(tag))){
-                AccessibleName=tag.Label,ToolTipText="ფილტრი  •  "+tag.Label,Padding=new Padding(5,1,5,1),
+                AccessibleName=tag.Label,ToolTipText=L.FilterPrefix+tag.Label,Padding=new Padding(5,1,5,1),
                 ForeColor=Office.Ink,Margin=new Padding(3,1,1,1)};
             item.Click+=(_,_)=>TagRequested?.Invoke(tag.Id);
             categories.Items.Add(item);

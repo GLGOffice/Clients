@@ -8,7 +8,7 @@ internal sealed class ClientNode : TreeNode
     internal Category[] Badges=[];
     internal readonly string Phone, City, Email, Address, Added, Modified;
     internal ClientNode(Client client, string phone, string city, string email, string address)
-        : base(string.IsNullOrWhiteSpace(client.Name) ? "ახალი კლიენტი" : client.Name)
+        : base(string.IsNullOrWhiteSpace(client.Name) ? L.NewClient : client.Name)
     {
         Tag = Record = client;
         Name = client.Id.ToString();
@@ -18,9 +18,9 @@ internal sealed class ClientNode : TreeNode
         Address = address;
         Added = client.CreatedUtc.ToLocalTime().ToString("dd.MM.yyyy");
         Modified = client.UpdatedUtc.ToLocalTime().ToString("dd.MM.yyyy");
-        ImageKey = SelectedImageKey = client.Archived ? "book_open" : client.ParentId == null ? "building" : "user";
+        ImageKey = SelectedImageKey = client.Archived ? "box" : client.ParentId == null ? "building" : "user";
         ToolTipText = string.Join(Environment.NewLine, new[] {
-            client.ToString(), client.TradeName, phone, email, address, client.Archived ? "არქივი" : null
+            client.ToString(), client.TradeName, phone, email, address, client.Archived ? L.Archived : null
         }.Where(x => !string.IsNullOrWhiteSpace(x)));
     }
 }
@@ -77,7 +77,7 @@ internal sealed class DirectoryTree : TreeView
             glyphs.Images.Add(key,image);
         }
         ImageList=glyphs;
-        AccessibleName = "კლიენტები";
+        AccessibleName = L.Clients;
         BorderStyle = BorderStyle.None;
         HideSelection = false;
         ShowNodeToolTips = true;
@@ -204,7 +204,7 @@ internal sealed class DirectoryTree : TreeView
                 if(description.Length==0&&detail==DetailMode.Contacts)description=row.Email;
                 if(row.Record.Archived){
                     if(detail==DetailMode.Contacts&&row.Phone.Length>0&&Measure(description,Font)>right-left-Px(61))description=row.Phone;
-                    Write("არქივი",right-Px(55),area.Top+half,right,half,ink,false,true);
+                    Write(L.Archived,right-Px(66),area.Top+half,right,half,ink,false,true);
                     right-=Px(61);
                 }
                 if(detail==DetailMode.Contacts && row.Badges.Length>0){
