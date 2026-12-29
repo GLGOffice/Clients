@@ -8,7 +8,8 @@ internal sealed partial class DirectoryForm
     void RestoreView(DirectoryForm previousForm)
     {
         var old = previousForm;
-        old.request?.Cancel();
+        old.StopLookup();
+        autoNames.Checked=old.autoNames.Checked;
         loading = true;
         try
         {

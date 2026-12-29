@@ -57,6 +57,7 @@ internal sealed partial class DirectoryForm
 
     void EditIdentity(bool editing,bool focus=true)
     {
+        if(!editing)StopLookup();
         identityEditor.Visible=editing;
         identity.Visible=!editing;
         editIdentity.Text=editing?L.Done:L.Edit;

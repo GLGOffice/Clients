@@ -289,7 +289,7 @@ internal sealed partial class DirectoryForm
         Check(ProcessCmdKey(ref msg,Keys.F2)&&legal.Visible&&categories.Visible,"F2 edits identity");
         void CheckIdentityLayout()
         {
-            var controls=new Control[]{legal,vat,rs,trade,parent,goParent,tax,archived,categories};
+            var controls=new Control[]{legal,vat,rs,registryButton,trade,parent,goParent,tax,archived,categories};
             foreach(var control in controls){
                 var bounds=identityEditor.RectangleToClient(control.RectangleToScreen(control.ClientRectangle));
                 Check(identityEditor.ClientRectangle.Contains(bounds),"Clipped identity field "+control.AccessibleName);
@@ -305,7 +305,7 @@ internal sealed partial class DirectoryForm
         var service=lookupName;
         lookupName=async(_,token)=>{await Task.Delay(Timeout.Infinite,token);return "unused";};
         vat.Focus();
-        Check(SelectNextControl(vat,true,true,true,false)&&rs.Focused,"Tab from tax ID to lookup");
+        Check(SelectNextControl(vat,true,true,true,false)&&legal.Focused,"Tab from tax ID to legal name");
         var lookupBounds=rs.Bounds;
         Check(ProcessCmdKey(ref msg,Keys.Alt|Keys.R)&&rs.Text==Luna.CancelLookupLabel,"Start lookup with keyboard");
         CheckIdentityLayout();
@@ -314,7 +314,7 @@ internal sealed partial class DirectoryForm
         for(int wait=0;wait<100&&request!=null;wait++){Application.DoEvents();Thread.Sleep(5);}
         lookupName=service;
         Check(request==null&&rs.Text==Luna.LookupLabel&&rs.Bounds==lookupBounds&&legal.Text==root.Name,"Cancel preserves name and bounds");
-        Check(SelectNextControl(rs,true,true,true,false)&&legal.Focused,"Tab from lookup to legal name");
+        Check(SelectNextControl(rs,true,true,true,false)&&registryButton.Focused,"Tab between search buttons");
         Check(ProcessCmdKey(ref msg,Keys.F2)&&identity.Visible&&!legal.Visible&&!dirty,"F2 returns to record");
         Check(!firstContact.Visible&&summary.Visible,"Use the directory overview when there are contacts");
         Check(summary.Items.Count==12,"Contact and child overview");
@@ -382,7 +382,37 @@ internal sealed partial class DirectoryForm
         identity.TaxId.PerformClick();inline.Input.Text=branch.TaxId;
         Check(!FinishField(true)&&root.TaxId=="000000001","Inline duplicate VAT guard");
         FinishField(false);
-        Add(branch.Id);legal.Text="საბურთალოს ფილიალი";vat.Text="000000007";Rebuild();Capture(this,"-New");
+        Add(branch.Id);
+        Check(vat.Focused&&vat.Top<legal.Top,"VAT ID is first on a new card");
+        lookupDelay.Interval=60;
+        int queries=0;
+        lookupName=(id,token)=>{queries++;return Task.FromResult("Demo "+id);};
+        vat.Text="0000000";vat.Text="000000017";vat.Text="000000007";
+        for(int wait=0;wait<100&&queries==0;wait++){Application.DoEvents();Thread.Sleep(5);}
+        Check(queries==1&&legal.Text=="Demo 000000007","Debounced lookup uses final complete ID");
+        var late=new TaskCompletionSource<string>();
+        lookupName=(_,_)=>late.Task;
+        legal.Clear();vat.Focus();vat.Text="000000018";
+        for(int wait=0;wait<100&&request==null;wait++){Application.DoEvents();Thread.Sleep(5);}
+        Check(request!=null,"Lookup started");
+        legal.Text="Manual";
+        late.SetResult("Late result");Application.DoEvents();
+        Check(legal.Text=="Manual"&&request==null,"Late result cannot replace a manual edit");
+        lookupName=service;lookupDelay.Interval=800;
+        vat.Clear();legal.Text="საბურთალო";
+        DialogShot("-Registry",FindInRegistry,form=>{
+            var dialog=(RegistryDialog)form;
+            dialog.Display(new([new("000000008","საბურთალო მარკეტი","შპს","აქტიური"),
+                new("000000007","საბურთალოს ფილიალი","შპს","აქტიური"),
+                new("000000009","საბურთალო ჯგუფი","სს","ლიკვიდაცია")],1,3,false));
+            var results=dialog.Controls.OfType<Panel>().SelectMany(p=>p.Controls.OfType<ListView>()).Single();
+            results.Items[1].Selected=results.Items[1].Focused=true;
+            results.Focus();Application.DoEvents();
+            Capture(dialog,"-Registry");
+            dialog.AcceptButton!.PerformClick();
+        });
+        Check(current?.TaxId=="000000007"&&current.Name=="საბურთალოს ფილიალი"&&current.ParentId==branch.Id,"Selected registry name and identifier");
+        Rebuild();Capture(this,"-New");
         var draftSize=Size;Size=MinimumSize;Application.DoEvents();
         CheckChrome();Check(discardDraft.Available,"Missing discard action");
         Capture(this,"-NewSmall");

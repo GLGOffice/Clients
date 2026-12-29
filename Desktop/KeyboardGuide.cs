@@ -5,7 +5,7 @@ internal sealed class KeyboardGuide : Form
     {
         Text=L.GLGOfficeHelp;Icon=Office.AppIcon;
         Font=Office.Body;AutoScaleMode=AutoScaleMode.Dpi;BackColor=Office.PanelColor;
-        ClientSize=new Size(662,674);MinimumSize=new Size(562,380);
+        ClientSize=new Size(662,695);MinimumSize=new Size(562,380);
         StartPosition=FormStartPosition.CenterParent;MinimizeBox=false;ShowInTaskbar=false;
         var (header,_)=Office.Caption(L.WorkingWithClients,"keyboard");
         var note=new Label{
@@ -34,6 +34,7 @@ internal sealed class KeyboardGuide : Form
         Key("book_open","Alt+Left",L.ReturnFromTheDirectoryToThePrevious);
         Key("application_form_edit","Alt+P",L.ShowOrHideTheDirectoryPreview);
         Key("pencil","F2",L.EditTheSelectedFieldOrClient);
+        Key("world","Alt+G",RegistryDialog.Hint);
         Key("magnifier","Alt+R",L.FindANameOnRSGeOr);
         Key("application_edit","Alt+F2",L.EditTheClientName);
         Key("accept","Enter",L.ApplyChangesOrOpenARecord);

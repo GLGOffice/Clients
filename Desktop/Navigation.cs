@@ -152,7 +152,7 @@ internal sealed partial class DirectoryForm
     void SelectEntity(Client? c)
     {
         bool sameRecord=current!=null&&c!=null&&current.Id==c.Id;
-        request?.Cancel();loading=true;current=c;
+        StopLookup();loading=true;current=c;
         try{
             editor.Visible=c!=null;overview.Visible=empty.Visible=false;
             editor.Enabled=rs.Enabled=c!=null;
@@ -202,22 +202,4 @@ internal sealed partial class DirectoryForm
     }
     DecisionDialog PreviewName(string id,string original,string found)=>new("RS.ge",L.UseTheNameFoundOnRSGe,
         (L.English ? $"VAT ID   {id}" : $"ს/კ   {id}")+Environment.NewLine+L.CurrentPrefix+original+Environment.NewLine+"RS.ge   "+found,L.Apply,"magnifier");
-
-    CancellationTokenSource? request;
-    Func<string,CancellationToken,Task<string>> lookupName=new TaxpayerLookup().NameAsync;
-    async void Lookup(object? sender,EventArgs e)
-    {
-        if(request!=null){request.Cancel();return;}
-        var original=current;if(original==null)return;
-        using var cancel=request=new();Luna.LookupState(rs,true,cancelIcon,lookupTips);
-        string id=vat.Text,before=legal.Text;
-        try{
-            var name=await lookupName(id,cancel.Token);
-            if(!IsDisposed&&!cancel.IsCancellationRequested&&current==original&&id==vat.Text&&before==legal.Text){
-                using var preview=PreviewName(id,before,name);
-                if(preview.ShowDialog(this)==DialogResult.Yes){legal.Text=name;Rebuild();}
-            }
-        }catch(Exception ex){if(!IsDisposed&&!cancel.IsCancellationRequested)MessageBox.Show(this,ex.Message);}
-        finally{request=null;if(!IsDisposed)Luna.LookupState(rs,false,lookupIcon,lookupTips);}
-    }
 }

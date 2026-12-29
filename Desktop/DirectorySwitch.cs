@@ -13,7 +13,7 @@ internal sealed partial class DirectoryForm
         if(browser.Visible){browser.FocusResults();return;}
         if(folder==null)Open();
         if(folder==null)return;
-        request?.Cancel();
+        StopLookup();
         detailSplit.Visible=false;browser.Visible=true;
         browser.Bind(db,current?.Id,resetDirectoryOnShow);
         resetDirectoryOnShow=false;

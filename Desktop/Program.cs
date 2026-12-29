@@ -114,8 +114,8 @@ internal sealed partial class DirectoryForm : Form
         mode.SelectedIndexChanged+=(_,_)=>Rebuild();
         level.SelectedIndexChanged+=(_,_)=>Rebuild();
         search.TextChanged+=(_,_)=>Rebuild(true);
-        legal.TextChanged+=(_,_)=>{if(!loading&&current!=null){current.Name=legal.Text.Trim();Touch();}};
-        vat.TextChanged+=(_,_)=>{if(!loading&&current!=null){current.TaxId=Optional(vat.Text);Touch();}};
+        legal.TextChanged+=(_,_)=>{if(!loading&&current!=null){StopLookup();current.Name=legal.Text.Trim();Touch();}};
+        vat.TextChanged+=(_,_)=>{if(!loading&&current!=null){current.TaxId=Optional(vat.Text);Touch();QueueLookup();}};
         trade.TextChanged+=(_,_)=>{if(!loading&&current!=null){current.TradeName=Optional(trade.Text);Touch();}};
         tax.SelectionChangeCommitted+=(_,_)=>{if(!loading&&current!=null){current.IsTaxPayer=tax.SelectedIndex switch{1=>true,2=>false,_=>(bool?)null};Touch();Rebuild();}};
         archived.CheckedChanged+=(_,_)=>{if(!loading&&current!=null){current.Archived=archived.Checked;Touch();Rebuild();}};
@@ -132,7 +132,7 @@ internal sealed partial class DirectoryForm : Form
                 BeginInvoke(new Action(()=>Rebuild()));
             }
         };
-        FormClosing+=(_,e)=>{if(!FinishField(true)||!ConfirmPendingChanges())e.Cancel=true;else request?.Cancel();};
+        FormClosing+=(_,e)=>{if(!FinishField(true)||!ConfirmPendingChanges())e.Cancel=true;else StopLookup();};
         Rebuild();
     }
     static string? Optional(string? value)=>string.IsNullOrWhiteSpace(value)?null:value.Trim();
@@ -221,6 +221,7 @@ internal sealed partial class DirectoryForm : Form
         if(browser.Visible)browser.Bind(db,id,false);
     }
     protected override bool ProcessCmdKey(ref Message msg,Keys key){
+        if(key==(Keys.Alt|Keys.G)&&current!=null&&!browser.Visible){Run(FindInRegistry);return true;}
         if(key==(Keys.Alt|Keys.L)){language.Open();return true;}
         if(key==(Keys.Alt|Keys.R)&&rs.Visible&&rs.Enabled){
             if(FinishField(true)){rs.Focus();rs.PerformClick();}

@@ -39,6 +39,11 @@ internal sealed partial class DirectoryForm
         Command(client,L.NewCategory,"tag",Keys.None,()=>EditCategory(null));
         Command(view,L.Directory,"application_view_list",Keys.F8,DisplayDirectory);
         Command(view,L.Card,"book_open",Keys.F11,()=>DisplayCard());
+        var findEntity=new ToolStripMenuItem(RegistryDialog.Command,Art.Icon("world"),(_,_)=>Run(FindInRegistry)){
+            ShortcutKeyDisplayString="Alt+G",ToolTipText=RegistryDialog.Hint};
+        client.DropDownItems.Add(findEntity);
+        client.DropDownOpening+=(_,_)=>findEntity.Enabled=current!=null&&!browser.Visible;
+        client.DropDownItems.Add(autoNames);
         client.DropDownItems.Add(IconChoices());
         view.DropDownItems.Add(new ToolStripSeparator());
         Command(view,L.Find,"magnifier",Keys.Control|Keys.F,FocusFind);
@@ -210,15 +215,22 @@ internal sealed partial class DirectoryForm
         editIdentity.Click+=(_,_)=>Run(()=>EditIdentity(!identityEditor.Visible));
         recordTitle.AccessibleDescription=L.EditNameAltF2;
         var top=identityEditor;
-        var header=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,RowCount=5};
+        var header=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=3,RowCount=5};
         header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,202));
         for(int i=0;i<5;i++)header.RowStyles.Add(new RowStyle(SizeType.Percent,20));
         void Field(string caption,Control field,int row){
             header.Controls.Add(new Label{Text=caption,AutoSize=true,Anchor=AnchorStyles.Left,ForeColor=Office.Ink},0,row);
             field.Margin=new Padding(3,1,3,1);field.Dock=DockStyle.None;
             field.Anchor=AnchorStyles.Left|AnchorStyles.Right;field.TabIndex=row;
             header.Controls.Add(field,1,row);
+            if(row>1)header.SetColumnSpan(field,2);
+        }
+        void SearchButton(Button button,int row){
+            button.Dock=DockStyle.Fill;button.Margin=new Padding(2,1,3,1);
+            button.TabIndex=5+row;
+            header.Controls.Add(button,2,row);
         }
         Panel WithButton(Control field,Button action){
             var host=new Panel{Height=29};
@@ -229,13 +241,13 @@ internal sealed partial class DirectoryForm
             host.Controls.AddRange([input,action]);
             return host;
         }
-        Field(L.VATIDLabel,WithButton(vat,rs),0);
+        Field(L.VATIDLabel,vat,0);
+        SearchButton(rs,0);
+        SearchButton(registryButton,1);
         Field(L.Name,legal,1);
         Field(L.Brand,trade,2);
         Field(L.Parent,WithButton(parent,goParent),3);
-        Luna.LookupState(rs,false,lookupIcon,lookupTips);
-        rs.Click+=Lookup;
-        Disposed+=(_,_)=>{lookupTips.Dispose();lookupIcon.Dispose();cancelIcon.Dispose();};
+        InstallLookup();
         goParent.Click+=(_,_)=>{
             if(parent.SelectedItem is Client target)Reveal(target);
         };
@@ -244,7 +256,7 @@ internal sealed partial class DirectoryForm
         var flags=new FlowLayoutPanel{Dock=DockStyle.Fill,Margin=Padding.Empty,WrapContents=false,TabIndex=4};
         flags.Controls.AddRange([new Label{Text=L.Taxpayer,AutoSize=true,Anchor=AnchorStyles.Left},tax,archived]);
         archived.Anchor=AnchorStyles.Left;
-        header.Controls.Add(flags,0,4);header.SetColumnSpan(flags,2);
+        header.Controls.Add(flags,0,4);header.SetColumnSpan(flags,3);
         title.Controls.Add(header);
         var cats=new GroupBox{Text=L.Categories,Dock=DockStyle.Right,Width=186,Padding=new Padding(5),BackColor=Office.Wash};
         categories.Columns.Add(L.Category,160);
