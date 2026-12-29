@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.0-beta.10
+
+- Use navy text on light blue headers for the tree, directory, client card and help window. Lighter preview headers distinguish a selected record from the list above it.
+- Give the tax ID and brand separate rows in the full editor. Press **Alt+R** to look up the legal name on RS.ge or cancel the lookup. Review the proposed name before applying it.
+- Fit the taxpayer indicator to its value. Keep the text, colored dot and keyboard focus visible.
+- Check lookup sizing, tab order and cancellation on Windows. [See all 41 screens](https://github.com/GLGOffice/Clients/blob/v1.0.0-beta.10/Screens.md). The V1 XML format is unchanged.
+
 ## 1.0.0-beta.9
 
 - Press F8 for the sortable directory and F11 to open a client card. Return to the same search and sorting with F8.

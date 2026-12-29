@@ -23,7 +23,7 @@ Use Conventional Commits. Set Version in Directory.Build.props and add a matchin
 
 The earlier defaults were City, Address and Phone. Older clients may contain repeated AddressPreset (Label, City, Address) followed by ContactPreset (Label, Person, Phone, optional Email). Labels are unique within each group. Presets merge together with their client by updatedUtc. Upgrade all readers before using presets as older strict validators reject unknown elements.
 
-RS.ge sends only the selected tax identifier to the Revenue Service on request. Confirm the returned legal name before saving. This does not establish VAT registration.
+In the full identity editor (**F2** from the client tree), **სახელის ძიება RS.ge-ზე** or **Alt+R** sends the tax ID to the Revenue Service to look up a name. Press **Alt+R** again to cancel. Review the returned name before applying it. The lookup does not establish VAT registration.
 
 ### Desktop preview
 
@@ -33,7 +33,7 @@ RS.ge sends only the selected tax identifier to the Revenue Service on request. 
 
 **F11**, **Enter** on a result or a double-click opens the selected client’s card. **F2** from the directory opens the full identity editor. **F8** returns to the same search and sort. **Alt+Left** leaves the directory without opening another client. Opening a different folder resets directory filters. In the search box, **Down** moves to the results and **Esc** clears all filters.
 
-![Sortable contact directory and reading pane](https://github.com/GLGOffice/Clients/releases/download/v1.0.0-beta.9/Clients-Directory.png)
+![Sortable contact directory and reading pane](https://github.com/GLGOffice/Clients/releases/download/v1.0.0-beta.10/Clients-Directory.png)
 
 #### Editing the client card
 
@@ -47,7 +47,7 @@ Click the client name, VAT ID, brand or taxpayer value to edit it in place. Doub
 
 Use Ctrl+O to open a directory, Ctrl+Shift+N to add a branch and Ctrl+H to reveal a client in the hierarchy. In search, Enter opens the first match and Escape clears the filter. Right-click a client for shortcuts. In a contact list use Insert, Enter or Delete.
 
-![Client directory with sample addresses and contact counts](https://github.com/GLGOffice/Clients/releases/download/v1.0.0-beta.9/Clients.png)
+![Client directory with sample addresses and contact counts](https://github.com/GLGOffice/Clients/releases/download/v1.0.0-beta.10/Clients.png)
 
 ## Organization directory · V1
 
@@ -59,4 +59,4 @@ Telephone, Email and Location use label, value, isPrimary and optional person. T
 
 Open the address editor's map for suggestions. Typing in map search sends that query to Photon after a pause. Clicking a point sends coordinates to reverse geocode. The selected pin stays exact even if the nearest named feature is offset. Drag to pan or use arrow keys, plus/minus and Enter. Manually entered coordinates work offline. Public map and geocoder endpoints are for light interactive use. Configure GLGOFFICE_PHOTON and GLGOFFICE_TILES with trusted compatible base URLs for private deployments. Map data © OpenStreetMap contributors. See CREDITS.txt for attribution.
 
-![Categories and addresses](https://github.com/GLGOffice/Clients/releases/download/v1.0.0-beta.9/Clients-Categories.png)
+![Categories and addresses](https://github.com/GLGOffice/Clients/releases/download/v1.0.0-beta.10/Clients-Categories.png)
