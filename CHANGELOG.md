@@ -2,17 +2,18 @@
 
 ## 1.0.0-beta.10
 
-- Use navy text on light blue headers for the tree, directory, client card and help window. Lighter preview headers distinguish a selected record from the list above it.
-- Give the tax ID and brand separate rows in the full editor. Press **Alt+R** to look up the legal name on RS.ge or cancel the lookup. Review the proposed name before applying it.
-- Fit the taxpayer indicator to its value. Keep the text, colored dot and keyboard focus visible.
-- Check lookup sizing, tab order and cancellation on Windows. [See all 41 screens](https://github.com/GLGOffice/Clients/blob/v1.0.0-beta.10/Screens.md). The V1 XML format is unchanged.
+- Switch between ქართული and English with the globe menu or **Alt+L**. Keep the active client, edits and directory filters.
+- Use the compact single-row toolbar and pale blue pane headings. Ordinary tree rows show an automatic or configurable entity icon, the name and a gray tax ID. Searching reveals contact details, tags and shortcuts for the match.
+- Start at the tax ID, then Tab to the name. After an 800 ms pause, RS.ge can fill a blank name. Turn this off in the Client menu. Press **Alt+R** to preview a manual lookup or cancel a request.
+- Search Georgia’s public registry by name or ID with **Alt+G**. Review the status and legal form before choosing an entry.
+- Keep client XML at V1 and store an optional icon choice as metadata. Keep screenshots in separate seven-day Actions artifacts.
 
 ## 1.0.0-beta.9
 
 - Press F8 for the sortable directory and F11 to open a client card. Return to the same search and sorting with F8.
 - Narrow the list by category, city, client type, archive status or initial. The alphabet includes Georgian and Latin initials from the current results.
 - Search a single field or all fields. The reading pane shows the matching secondary phone, email or address. Copy individual values or a full row.
-- Test directory navigation, empty results, secondary contact matches and the minimum window size on Windows. [View the screenshot gallery](https://github.com/GLGOffice/Clients/blob/v1.0.0-beta.9/Screens.md).
+- Test directory navigation, empty results, secondary contact matches and the minimum window size on Windows.
 - Keep the V1 XML contracts and invoice-owned prices unchanged.
 
 ## 1.0.0-beta.8

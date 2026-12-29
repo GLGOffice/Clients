@@ -7,3 +7,5 @@ Photon geocoding by komoot https://github.com/komoot/photon
 libphonenumber-csharp https://github.com/twcclegg/libphonenumber-csharp (Apache-2.0)
 
 The red FatCow tag templates at 16 and 32 px and the HSL recoloring method were supplied in Tag Colorizer. The desktop app recolors the tag body at runtime.
+Html Agility Pack (MIT) https://github.com/zzzprojects/html-agility-pack
+Registry search uses the public search form at https://enreg.reestri.gov.ge/main.php?m=new_index
