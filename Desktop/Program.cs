@@ -70,7 +70,9 @@ internal sealed partial class DirectoryForm : Form
         MultiSelect=false,FullRowSelect=true,HideSelection=false,AccessibleName="კატეგორიები",SmallImageList=new ImageList{ColorDepth=ColorDepth.Depth32Bit}};
     readonly TabControl tabs=new(){Dock=DockStyle.Fill,ImageList=Art.Icons,Padding=new Point(4,5),Font=Office.Toolbar};
     readonly List<ListView> lists=[];
-    readonly Button rs=new RaisedButton{Dock=DockStyle.Right,Width=72,Text="RS.ge",Image=Art.Icon("magnifier"),TextImageRelation=TextImageRelation.ImageBeforeText,AccessibleName="RS.ge • სახელის მოძიება ს/კ-ით"};
+    readonly Button rs=new RaisedButton{Font=Office.Toolbar,Width=200,TextImageRelation=TextImageRelation.ImageBeforeText};
+    readonly ToolTip lookupTips=new();
+    readonly Image lookupIcon=Art.Icon("magnifier"),cancelIcon=Art.Icon("cancel");
     static ComboBox MenuList(string name)=>new(){DropDownStyle=ComboBoxStyle.DropDownList,AccessibleName=name,Dock=DockStyle.Top,DropDownWidth=340};
     static TextBox Input(string name)=>new(){PlaceholderText=name,AccessibleName=name,Dock=DockStyle.Top};
     static ToolStrip Bar()=>new(){Renderer=Office.Renderer,Font=Office.Toolbar,Padding=new Padding(3,3,3,3),ForeColor=Office.Ink,ImageScalingSize=new Size(16,16)};
@@ -215,6 +217,10 @@ internal sealed partial class DirectoryForm : Form
         if(browser.Visible)browser.Bind(db,id,false);
     }
     protected override bool ProcessCmdKey(ref Message msg,Keys key){
+        if(key==(Keys.Alt|Keys.R)&&rs.Visible&&rs.Enabled){
+            if(FinishField(true)){rs.Focus();rs.PerformClick();}
+            return true;
+        }
         if(key==Keys.F8){Run(DisplayDirectory);return true;}
         if(key==Keys.F11){Run(()=>DisplayCard());return true;}
         if(browser.Visible){

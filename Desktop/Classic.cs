@@ -170,36 +170,41 @@ internal sealed partial class DirectoryForm
         editIdentity.Click+=(_,_)=>Run(()=>EditIdentity(!identityEditor.Visible));
         recordTitle.AccessibleDescription="დასახელების შეცვლა (Alt+F2)";
         var top=identityEditor;
-        var header=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=4,RowCount=4};
+        var header=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,RowCount=5};
         header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,60));
-        header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,40));
-        for(int i=0;i<4;i++)header.RowStyles.Add(new RowStyle(SizeType.Percent,25));
-        void Field(string caption,Control field,int col,int row,int span=1){
-            header.Controls.Add(new Label{Text=caption,AutoSize=true,Anchor=AnchorStyles.Left},col,row);
-            field.Anchor=AnchorStyles.Left|AnchorStyles.Right;field.Dock=DockStyle.None;
-            header.Controls.Add(field,col+1,row);header.SetColumnSpan(field,span);
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
+        for(int i=0;i<5;i++)header.RowStyles.Add(new RowStyle(SizeType.Percent,20));
+        void Field(string caption,Control field,int row){
+            header.Controls.Add(new Label{Text=caption,AutoSize=true,Anchor=AnchorStyles.Left,ForeColor=Office.Ink},0,row);
+            field.Margin=new Padding(3,1,3,1);field.Dock=DockStyle.None;
+            field.Anchor=AnchorStyles.Left|AnchorStyles.Right;field.TabIndex=row;
+            header.Controls.Add(field,1,row);
         }
         Panel WithButton(Control field,Button action){
-            var host=new Panel{Height=28};
-            field.Dock=DockStyle.Fill;
-            host.Controls.AddRange([field,action]);
+            var host=new Panel{Height=29};
+            field.Dock=DockStyle.Fill;field.TabIndex=0;
+            action.Dock=DockStyle.Right;action.TabIndex=1;
+            var input=new Panel{Dock=DockStyle.Fill,Padding=new Padding(0,2,6,0),TabIndex=0};
+            input.Controls.Add(field);
+            host.Controls.AddRange([input,action]);
             return host;
         }
-        Field("სახელი *",legal,0,0,3);
-        Field("ს/კ *",WithButton(vat,rs),0,1);Field("ბრენდი",trade,2,1);
-        Field("მშობელი",WithButton(parent,goParent),0,2,3);
+        Field("სახელი *",legal,0);
+        Field("ს/კ *",WithButton(vat,rs),1);
+        Field("ბრენდი",trade,2);
+        Field("მშობელი",WithButton(parent,goParent),3);
+        Luna.LookupState(rs,false,lookupIcon,lookupTips);
         rs.Click+=Lookup;
+        Disposed+=(_,_)=>{lookupTips.Dispose();lookupIcon.Dispose();cancelIcon.Dispose();};
         goParent.Click+=(_,_)=>{
             if(parent.SelectedItem is Client target)Reveal(target);
         };
         tax.Items.AddRange(["უცნობია","დიახ","არა"]);
         tax.Width=88;tax.Dock=DockStyle.None;tax.DropDownWidth=100;
-        var flags=new FlowLayoutPanel{Dock=DockStyle.Fill,Margin=Padding.Empty,WrapContents=false};
+        var flags=new FlowLayoutPanel{Dock=DockStyle.Fill,Margin=Padding.Empty,WrapContents=false,TabIndex=4};
         flags.Controls.AddRange([new Label{Text="გადასახადის გადამხდელი",AutoSize=true,Anchor=AnchorStyles.Left},tax,archived]);
         archived.Anchor=AnchorStyles.Left;
-        header.Controls.Add(flags,0,3);header.SetColumnSpan(flags,4);
+        header.Controls.Add(flags,0,4);header.SetColumnSpan(flags,2);
         title.Controls.Add(header);
         var cats=new GroupBox{Text="კატეგორიები",Dock=DockStyle.Right,Width=186,Padding=new Padding(5),BackColor=Office.Wash};
         categories.Columns.Add("კატეგორია",160);

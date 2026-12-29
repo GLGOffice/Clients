@@ -234,7 +234,34 @@ internal sealed partial class DirectoryForm
         tree.Focus();
         var msg=new Message();
         Check(ProcessCmdKey(ref msg,Keys.F2)&&legal.Visible&&categories.Visible,"F2 edits identity");
+        void CheckIdentityLayout()
+        {
+            var controls=new Control[]{legal,vat,rs,trade,parent,goParent,tax,archived,categories};
+            foreach(var control in controls){
+                var bounds=identityEditor.RectangleToClient(control.RectangleToScreen(control.ClientRectangle));
+                Check(identityEditor.ClientRectangle.Contains(bounds),"Clipped identity field "+control.AccessibleName);
+                Check(!controls.Any(other=>other!=control&&other.RectangleToScreen(other.ClientRectangle)
+                    .IntersectsWith(control.RectangleToScreen(control.ClientRectangle))),"Overlapping identity controls");
+            }
+            Check(rs.AccessibleName==rs.Text&&rs.Width>=TextRenderer.MeasureText(rs.Text,rs.Font).Width+rs.LogicalToDeviceUnits(26),
+                "RS.ge caption and icon fit");
+            Check(vat.Width>TextRenderer.MeasureText("00000000000",vat.Font).Width,"11-digit identifier");
+        }
+        CheckIdentityLayout();
         Capture(this,"-Edit");
+        var service=lookupName;
+        lookupName=async(_,token)=>{await Task.Delay(Timeout.Infinite,token);return "unused";};
+        vat.Focus();
+        Check(SelectNextControl(vat,true,true,true,false)&&rs.Focused,"Tab from tax ID to lookup");
+        var lookupBounds=rs.Bounds;
+        Check(ProcessCmdKey(ref msg,Keys.Alt|Keys.R)&&rs.Text==Luna.CancelLookupLabel,"Start lookup with keyboard");
+        CheckIdentityLayout();
+        Capture(this,"-LookupCancel");
+        Check(ProcessCmdKey(ref msg,Keys.Alt|Keys.R),"Cancel lookup with keyboard");
+        for(int wait=0;wait<100&&request!=null;wait++){Application.DoEvents();Thread.Sleep(5);}
+        lookupName=service;
+        Check(request==null&&rs.Text==Luna.LookupLabel&&rs.Bounds==lookupBounds&&legal.Text==root.Name,"Cancel preserves name and bounds");
+        Check(SelectNextControl(rs,true,true,true,false)&&trade.Focused,"Tab from lookup to trade name");
         Check(ProcessCmdKey(ref msg,Keys.F2)&&identity.Visible&&!legal.Visible&&!dirty,"F2 returns to record");
         Check(!firstContact.Visible&&summary.Visible,"Use the directory overview when there are contacts");
         Check(summary.Items.Count==12,"Contact and child overview");
@@ -320,6 +347,7 @@ internal sealed partial class DirectoryForm
         Size=MinimumSize;Application.DoEvents();
         EditIdentity(true);Application.DoEvents();
         Check(legal.Visible&&legal.Width>100&&categories.ClientSize.Width>100&&tabs.ClientSize.Height>85,"Minimum usable editor size");
+        CheckIdentityLayout();
         Capture(this,"-Minimum");
         EditIdentity(false);
         lists[0].Focus();lists[0].Items[0].Selected=true;

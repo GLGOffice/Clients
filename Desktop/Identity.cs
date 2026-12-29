@@ -131,6 +131,9 @@ internal sealed class IdentityStrip : Panel
         TaxId.Text=c.TaxId??"—";Trader.Text=c.TradeName??"—";
         Payer.Text=c.IsTaxPayer switch{true=>"დიახ",false=>"არა",_=>"უცნობია"};
         Payer.ShowDot=true;
+        Payer.Dock=DockStyle.None;
+        Payer.Anchor=AnchorStyles.Left;
+        Payer.Size=new Size(TextRenderer.MeasureText(Payer.Text,Payer.Font).Width+LogicalToDeviceUnits(31),LogicalToDeviceUnits(24));
         Payer.Tint=c.IsTaxPayer switch{true=>Luna.Green,false=>Luna.Red,_=>Luna.Slate};
         Payer.Invalidate();
         foreach(var button in new[]{TaxId,Trader,Payer})button.AccessibleName=button.AccessibleDescription+"  "+button.Text;
@@ -165,33 +168,5 @@ internal sealed class IdentityStrip : Panel
             }
         }finally{tags.ResumeLayout();}
         FitTags();
-    }
-}
-
-// A textual status has the same meaning without the colored lamp.
-internal sealed class RecordState : Label
-{
-    Color lamp;
-    internal RecordState(){
-        TextAlign=ContentAlignment.MiddleCenter;Font=Office.Toolbar;UseMnemonic=false;
-        Width=100;Dock=DockStyle.Right;AccessibleRole=AccessibleRole.StaticText;
-        BackColor=Office.Paper;ForeColor=Office.Ink;
-    }
-    internal void Display(string text,Color color){
-        if(lamp==color&&Text==text)return;
-        lamp=color;Text=AccessibleName=text;
-        Width=TextRenderer.MeasureText(text,Font).Width+LogicalToDeviceUnits(34);
-        Invalidate();
-    }
-    protected override void OnPaint(PaintEventArgs e){
-        if(Office.Contrast){base.OnPaint(e);return;}
-        var g=e.Graphics;
-        var r=ClientRectangle;
-        Luna.Shine(g,r,Color.White,Luna.Mix(Color.White,lamp,12),Luna.Mix(Color.White,lamp,25),Luna.Mix(Color.White,lamp,8));
-        Luna.Rim(g,r,Luna.Mix(lamp,Color.Black,24));
-        int size=LogicalToDeviceUnits(10);
-        Luna.Dot(g,new Rectangle(LogicalToDeviceUnits(8),(Height-size)/2,size,size),lamp);
-        r.X+=LogicalToDeviceUnits(20);r.Width-=LogicalToDeviceUnits(24);
-        TextRenderer.DrawText(g,Text,Font,r,Office.Ink,TextFormatFlags.VerticalCenter|TextFormatFlags.HorizontalCenter|TextFormatFlags.SingleLine);
     }
 }

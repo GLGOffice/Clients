@@ -205,19 +205,20 @@ internal sealed partial class DirectoryForm
         $"ს/კ   {id}"+Environment.NewLine+"ახლა   "+original+Environment.NewLine+"RS.ge   "+found,"გამოყენება","magnifier");
 
     CancellationTokenSource? request;
+    Func<string,CancellationToken,Task<string>> lookupName=new TaxpayerLookup().NameAsync;
     async void Lookup(object? sender,EventArgs e)
     {
         if(request!=null){request.Cancel();return;}
         var original=current;if(original==null)return;
-        using var cancel=request=new();rs.Text="გაუქმება";rs.Image=null;
+        using var cancel=request=new();Luna.LookupState(rs,true,cancelIcon,lookupTips);
         string id=vat.Text,before=legal.Text;
         try{
-            var name=await new TaxpayerLookup().NameAsync(id,cancel.Token);
+            var name=await lookupName(id,cancel.Token);
             if(!IsDisposed&&!cancel.IsCancellationRequested&&current==original&&id==vat.Text&&before==legal.Text){
                 using var preview=PreviewName(id,before,name);
                 if(preview.ShowDialog(this)==DialogResult.Yes){legal.Text=name;Rebuild();}
             }
         }catch(Exception ex){if(!IsDisposed&&!cancel.IsCancellationRequested)MessageBox.Show(this,ex.Message);}
-        finally{request=null;if(!IsDisposed){rs.Text="RS.ge";rs.Image=Art.Icon("magnifier");}}
+        finally{request=null;if(!IsDisposed)Luna.LookupState(rs,false,lookupIcon,lookupTips);}
     }
 }

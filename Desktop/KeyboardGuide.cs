@@ -5,7 +5,7 @@ internal sealed class KeyboardGuide : Form
     {
         Text="GLGOffice  —  დახმარება";Icon=Office.AppIcon;
         Font=Office.Body;AutoScaleMode=AutoScaleMode.Dpi;BackColor=Office.PanelColor;
-        ClientSize=new Size(642,619);MinimumSize=new Size(562,380);
+        ClientSize=new Size(642,644);MinimumSize=new Size(562,380);
         StartPosition=FormStartPosition.CenterParent;MinimizeBox=false;ShowInTaskbar=false;
         var (header,_)=Band.Caption("მუშაობა კლიენტებთან","book_open");
         var note=new Label{
@@ -34,6 +34,7 @@ internal sealed class KeyboardGuide : Form
         Key("book_open","Alt+Left","ცნობარიდან წინა ხედზე დაბრუნება");
         Key("application_form_edit","Alt+P","დეტალების ჩვენება ან დამალვა ცნობარში");
         Key("pencil","F2","არჩეული ველის ან კლიენტის შეცვლა");
+        Key("magnifier","Alt+R","სახელის ძიება RS.ge-ზე ან ძიების გაუქმება რედაქტორში");
         Key("application_edit","Alt+F2","კლიენტის დასახელების შეცვლა");
         Key("accept","Enter","ცვლილების გამოყენება ან ჩანაწერის გახსნა");
         Key("cancel","Esc","ველის ცვლილების გაუქმება ან ძებნის გასუფთავება");
