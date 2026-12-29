@@ -73,7 +73,7 @@ public sealed class RegistrySearch : IDisposable
         if(table==null||headers?.Count!=6||Value(headers[1])!="საიდენტიფიკაციო კოდი"||
             Value(headers[3])!="დასახელება"||Value(headers[5])!="სტატუსი")throw Invalid();
         var count=table.SelectSingleNode("following-sibling::div[1]//strong");
-        if(!int.TryParse(Value(count),out int total)||total<0||
+        if(count==null||!int.TryParse(Value(count),out int total)||total<0||
             !Value(count.ParentNode).EndsWith("გვერდი "+page,StringComparison.Ordinal))throw Invalid();
         var rows=new List<RegistryEntity>();
         foreach(var tr in table.SelectNodes("./tbody/tr")??throw Invalid()){
