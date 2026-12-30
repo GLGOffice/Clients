@@ -580,6 +580,12 @@ internal sealed partial class TaxpayerDialog
         }
         if (table.GetColumnWidths().Any(w=>w<=0) || viewport.HorizontalScroll.Visible)
             throw new InvalidOperationException("RS.ge columns do not fit");
+        foreach (var label in new[] { hint, all, count }) {
+            var size = TextRenderer.MeasureText(label.Text,label.Font,Size.Empty,
+                TextFormatFlags.NoPrefix|TextFormatFlags.SingleLine);
+            if (size.Width+label.Padding.Horizontal>label.ClientSize.Width || size.Height>label.ClientSize.Height)
+                throw new InvalidOperationException($"RS.ge label {label.Text} needs {size} in {label.ClientSize}");
+        }
         foreach (Control cell in table.Controls) {
             if (cell.Height<cell.Font.Height || !table.ClientRectangle.Contains(cell.Bounds))
                 throw new InvalidOperationException($"RS.ge cell {cell.Text} clipped at {cell.Bounds} in {table.Size}");

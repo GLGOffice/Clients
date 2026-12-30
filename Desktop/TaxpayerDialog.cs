@@ -27,6 +27,7 @@ internal sealed partial class TaxpayerDialog : Form
     };
     readonly Label count = new() { Dock = DockStyle.Right, TextAlign = ContentAlignment.MiddleRight,
         Font = Luna.Toolbar, ForeColor = Luna.Ink, BackColor = Color.Transparent, Width = 305 };
+    readonly Label hint, all;
     readonly TaxpayerDecisions decisions;
     internal readonly Dictionary<TaxpayerField,TaxpayerActions> Actions = [];
     internal readonly Dictionary<TaxpayerChoice,RaisedButton> Bulk = [];
@@ -75,9 +76,9 @@ internal sealed partial class TaxpayerDialog : Form
             SizeMode = PictureBoxSizeMode.CenterImage, BackColor = Color.Transparent, Image = Picture(key) };
         var heading = new PaneHeader();
         heading.Controls.AddRange([PaneHeader.Title($"RS.ge   •   {L.VATID}   {source.Info.TaxId}"), Symbol("Find"), count]);
-        var hint = new Label {
-            Text = T("Choose a value for each row. Use the undo arrow to choose again. Confirm applies the registry values.",
-                "აირჩიეთ მნიშვნელობები. ისრით გააუქმებთ არჩევანს. დადასტურებით მიიღებთ რეესტრის მონაცემებს."),
+        hint = new Label {
+            Text = T("Use the arrow to undo a choice. Confirm applies only the selected registry values.",
+                "ისრით გააუქმებთ არჩევანს. დადასტურებით მიიღებთ მხოლოდ არჩეულ მონაცემებს."),
             AutoEllipsis = true, UseMnemonic = false, Dock = DockStyle.Top, Height = 31, Padding = new Padding(9,0,9,0),
             TextAlign = ContentAlignment.MiddleLeft, ForeColor = Luna.Ink
         };
@@ -88,10 +89,10 @@ internal sealed partial class TaxpayerDialog : Form
             Font = Luna.Toolbar, Text = title, AccessibleName = title, TabIndex = tab,
             TextImageRelation = TextImageRelation.ImageBeforeText
         };
-        var left = new FlowLayoutPanel { Dock = DockStyle.Left, Width = 443, Padding = new Padding(6,8,0,0),
+        var left = new FlowLayoutPanel { Dock = DockStyle.Left, Width = 455, Padding = new Padding(3,8,0,0),
             WrapContents = false, TabIndex = 0, AccessibleName = T("All fields","ყველა ველი") };
-        var all = new Label { Text = left.AccessibleName, ForeColor = Luna.Ink, Font = Luna.Toolbar,
-            Width = 79, Height = 29, Margin = Padding.Empty, TextAlign = ContentAlignment.MiddleCenter };
+        all = new Label { Text = left.AccessibleName, ForeColor = Luna.Ink, Font = Luna.Toolbar,
+            Width = 94, Height = 29, Margin = Padding.Empty, TextAlign = ContentAlignment.MiddleCenter };
         left.Controls.Add(all);
         foreach (var choice in TaxpayerActions.Order) {
             var button = Action(TaxpayerActions.Title(choice),choice.ToString(),choice==TaxpayerChoice.Registry ? 122 : 109,Bulk.Count);
