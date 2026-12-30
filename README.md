@@ -12,7 +12,7 @@ Use the globe menu or **Alt+L** to switch between **ქართული** and 
 
 **Client → Check against RS.ge** (**Alt+R**) compares the current client with the Revenue Service. Press **Alt+R** again to cancel a pending request. Only the 9- or 11-digit ID is sent to RS.ge.
 
-- Tab to a changed field and press **Space** to select it. **Select blanks** selects only empty destinations. **Clear** removes every selection.
+- Tab to a changed field and press **Space** to select it. **Select blanks** selects only empty destinations. **Clear** removes every selection. For longer results, use **Page Up**, **Page Down**, **Home** or **End** to scroll.
 - Missing values and identical values cannot be selected. **Apply selected** asks for confirmation before replacing existing data. Press **Esc** to cancel, or **Ctrl+S** on the card to save applied changes.
 - The registered name updates `Name`. The eight other values use optional V1 metadata keys with the prefix `RS.ge.` and the suffixes `RegisteredSubject`, `Status`, `VatPayer`, `StartDate`, `NonResident`, `Mortgage`, `Sequestration` and `AdditionalStatus`. The comparison shows dates in day/month/year order and retains the source text in XML.
 - VAT registration, RS.ge status, the client’s taxpayer setting and the local archive flag are independent. A passive status can coexist with VAT registration. The RS.ge date never changes the date the client was added.

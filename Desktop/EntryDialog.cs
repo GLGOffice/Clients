@@ -116,6 +116,7 @@ internal sealed class DecisionDialog:Form
 {
     internal DecisionDialog(string heading,string prompt,string detail,string action,string icon,bool offerDiscard=false)
     {
+        AutoScaleDimensions=new SizeF(96,96);AutoScaleMode=AutoScaleMode.Dpi;
         Text=heading;Icon=Office.AppIcon;Font=Office.Body;
         BackColor=Office.Paper;ForeColor=Office.Ink;
         StartPosition=FormStartPosition.CenterParent;
@@ -123,8 +124,11 @@ internal sealed class DecisionDialog:Form
         MinimizeBox=MaximizeBox=ShowInTaskbar=false;
         var buttons=new FlowLayoutPanel{Dock=DockStyle.Bottom,Height=52,FlowDirection=FlowDirection.RightToLeft,
             BackColor=Office.PanelColor,Padding=new Padding(0,8,10,0)};
-        var badge=new PictureBox{Image=Art.Large(icon),Size=new Size(34,34),Location=new Point(16,15),SizeMode=PictureBoxSizeMode.CenterImage};
-        var message=new Label{Text=prompt,Font=Office.Bold,UseMnemonic=false,TextAlign=ContentAlignment.MiddleLeft,Location=new Point(62,10),Size=new Size(444,29)};
+        var row=new Panel{Dock=DockStyle.Top,Height=42,Padding=new Padding(16,8,4,0)};
+        var badge=new PictureBox{Image=Art.Large(icon),Width=34,Dock=DockStyle.Left,SizeMode=PictureBoxSizeMode.CenterImage};
+        var message=new Label{Text=prompt,Font=Office.Bold,UseMnemonic=false,TextAlign=ContentAlignment.MiddleLeft,
+            Dock=DockStyle.Fill,Padding=new Padding(12,0,0,0)};
+        row.Controls.AddRange([message,badge]);
         int needed=TextRenderer.MeasureText(detail,Font,new Size(424,800),TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix).Height+9;
         int boxHeight=Math.Clamp(needed,30,146);
         var value=new TextBox{Text=detail,Multiline=true,ReadOnly=true,TabStop=false,ScrollBars=needed>boxHeight?ScrollBars.Vertical:ScrollBars.None,
@@ -144,7 +148,8 @@ internal sealed class DecisionDialog:Form
         if(offerDiscard)Choice(L.DonTSave,DialogResult.No);
         var confirm=Choice(action,DialogResult.Yes);
         AcceptButton=offerDiscard?confirm:cancel;
-        Controls.AddRange([badge,message,value,buttons]);
+        Controls.AddRange([row,value,buttons]);
+        Disposed+=(_,_)=>badge.Image?.Dispose();
         Shown+=(_,_)=>{value.Select(0,0);cancel.Focus();};
     }
 }
