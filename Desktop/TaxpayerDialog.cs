@@ -1,8 +1,8 @@
 using System.Globalization;
 using GLGOffice.Clients;
 
-// Both hosts show the same RS.ge fields. Only the directory can import metadata.
-internal sealed class TaxpayerDialog : Form
+// Only the directory imports metadata. The invoice app has its own name-only dialog.
+internal sealed partial class TaxpayerDialog : Form
 {
     static string T(string en, string ka) => L.English ? en : ka;
     static (string Label, string Icon) Field(TaxpayerField field) => field switch
@@ -26,13 +26,14 @@ internal sealed class TaxpayerDialog : Form
         CellBorderStyle = TableLayoutPanelCellBorderStyle.Single
     };
     readonly Label count = new() { Dock = DockStyle.Right, TextAlign = ContentAlignment.MiddleRight,
-        Font = Luna.Toolbar, ForeColor = Luna.Ink, BackColor = Color.Transparent, Width = 180 };
-    readonly Dictionary<TaxpayerField, CheckBox> choices = [];
-    internal IReadOnlyDictionary<TaxpayerField, CheckBox> Choices => choices;
-    internal TaxpayerField[] Selected => choices.Where(p => p.Value.Checked).Select(p => p.Key).ToArray();
+        Font = Luna.Toolbar, ForeColor = Luna.Ink, BackColor = Color.Transparent, Width = 305 };
+    readonly Label hint, all;
+    readonly TaxpayerDecisions decisions;
+    internal readonly Dictionary<TaxpayerField,TaxpayerActions> Actions = [];
+    internal readonly Dictionary<TaxpayerChoice,RaisedButton> Bulk = [];
+    internal TaxpayerField[] RegistryFields => decisions.RegistryFields;
     internal readonly Button Apply;
     readonly Func<string,bool> confirmReplacement;
-    internal readonly Button ClearSelection, SelectBlanks;
     readonly ToolTip hints = new();
     readonly List<Image> images = [];
     bool sizing;
@@ -51,7 +52,7 @@ internal sealed class TaxpayerDialog : Form
         Func<string,bool>? confirmReplacement = null)
     {
         review = source;
-        bool invoice = source.InvoiceOnly;
+        decisions = new TaxpayerDecisions(source);
         Icon = appIcon;
         Text = L.LookupLabel;
         Font = Luna.Body;
@@ -63,8 +64,8 @@ internal sealed class TaxpayerDialog : Form
         MinimizeBox = ShowInTaskbar = false;
         ForeColor = Luna.Ink;
         BackColor = Luna.Wash;
-        ClientSize = new Size(invoice ? 728 : 932, 438);
-        MinimumSize = new Size(invoice ? 552 : 720, 345);
+        ClientSize = new Size(932,438);
+        MinimumSize = new Size(720,345);
         Image Picture(string key)
         {
             var image = icon(key);
@@ -75,52 +76,57 @@ internal sealed class TaxpayerDialog : Form
             SizeMode = PictureBoxSizeMode.CenterImage, BackColor = Color.Transparent, Image = Picture(key) };
         var heading = new PaneHeader();
         heading.Controls.AddRange([PaneHeader.Title($"RS.ge   •   {L.VATID}   {source.Info.TaxId}"), Symbol("Find"), count]);
-        var hint = new Label {
-            Text = invoice ? T("Name on invoice", "სახელი ინვოისში") + "    " + Display(TaxpayerField.FullName,source.Rows[0].Current)
-                : T("Check the values to copy from RS.ge. Only checked rows will change.",
-                    "მონიშნეთ RS.ge-დან გადმოსატანი მონაცემები. შეიცვლება მხოლოდ მონიშნული ველები."),
+        hint = new Label {
+            Text = T("Use the arrow to undo a choice. Confirm applies only the selected registry values.",
+                "ისრით გააუქმებთ არჩევანს. დადასტურებით მიიღებთ მხოლოდ არჩეულ მონაცემებს."),
             AutoEllipsis = true, UseMnemonic = false, Dock = DockStyle.Top, Height = 31, Padding = new Padding(9,0,9,0),
             TextAlign = ContentAlignment.MiddleLeft, ForeColor = Luna.Ink
         };
         hints.SetToolTip(hint,hint.Text);
         var footer = new Panel { Dock = DockStyle.Bottom, Height = 45, BackColor = Luna.PanelColor, TabIndex = 1 };
-        Button Action(string title, string key, int width, int tab) => new RaisedButton {
-            Width = width, Height = 29, Margin = new Padding(3,0,3,0), Image = Picture(key),
+        RaisedButton Action(string title, string key, int width, int tab) => new() {
+            Width = width, Height = 29, Margin = new Padding(2,0,2,0), Image = Picture(key),
             Font = Luna.Toolbar, Text = title, AccessibleName = title, TabIndex = tab,
             TextImageRelation = TextImageRelation.ImageBeforeText
         };
-        SelectBlanks = Action(T("Select blanks", "ცარიელი ველები"), "SelectBlanks", 158, 0);
-        ClearSelection = Action(T("Clear selection", "არჩევის მოხსნა"), "ClearSelection", 152, 1);
-        hints.SetToolTip(ClearSelection,T("Uncheck all rows. No values will be deleted.",
-            "მოხსენით მონიშვნა ყველა ველს. მონაცემები არ წაიშლება."));
-        SelectBlanks.Enabled = source.Rows.Any(r => r.CanImport && r.IsEmpty);
-        SelectBlanks.Click += (_,_) => {
-            foreach (var row in review.Rows)
-                if (choices.TryGetValue(row.Field, out var box)) box.Checked = row.IsEmpty;
-        };
-        ClearSelection.Click += (_,_) => { foreach (var box in choices.Values) box.Checked = false; };
-        Apply = Action(invoice ? T("Use name", "სახელის გამოყენება") : T("Apply selected", "მონიშნულის მიღება"), "OK", 181, 0);
-        var close = Action(L.Cancel, "Cancel", 128, 1);
+        var left = new FlowLayoutPanel { Dock = DockStyle.Left, Width = 455, Padding = new Padding(3,8,0,0),
+            WrapContents = false, TabIndex = 0, AccessibleName = T("All fields","ყველა ველი") };
+        all = new Label { Text = left.AccessibleName, ForeColor = Luna.Ink, Font = Luna.Toolbar,
+            Width = 94, Height = 29, Margin = Padding.Empty, TextAlign = ContentAlignment.MiddleCenter };
+        left.Controls.Add(all);
+        foreach (var choice in TaxpayerActions.Order) {
+            var button = Action(TaxpayerActions.Title(choice),choice.ToString(),choice==TaxpayerChoice.Registry ? 122 : 109,Bulk.Count);
+            button.Enabled = source.Rows.Any(r=>decisions.Allows(r.Field,choice));
+            button.Tint = button.Enabled ? TaxpayerActions.Tint(choice) : SystemColors.ControlDark;
+            button.AccessibleName = all.Text + " • " + button.Text;
+            button.AccessibleDescription = T("Replace pending choices for all rows. Unavailable actions are skipped.",
+                "ყველა ველის არჩევანი შეიცვლება. მიუწვდომელი მოქმედებები გამოტოვებული იქნება.");
+            hints.SetToolTip(button,button.AccessibleName+Environment.NewLine+button.AccessibleDescription);
+            button.Click += (_,_) => {
+                decisions.ChooseAll(choice);
+                foreach (var actions in Actions.Values) actions.Render();
+                UpdateSelection();
+            };
+            Bulk.Add(choice,button);
+            left.Controls.Add(button);
+        }
+        Apply = Action(T("Confirm","დადასტურება"),"OK",125,0);
+        var close = Action(L.Cancel,"Cancel",104,1);
         close.DialogResult = DialogResult.Cancel;
-        var right = new FlowLayoutPanel { Dock = DockStyle.Right, Width = 328, Padding = new Padding(0,8,0,0),
+        var right = new FlowLayoutPanel { Dock = DockStyle.Right, Width = 243, Padding = new Padding(0,8,0,0),
             WrapContents = false, TabIndex = 1 };
         right.Controls.AddRange([Apply,close]);
-        var left = new FlowLayoutPanel { Dock = DockStyle.Left, Width = 326, Padding = new Padding(5,8,0,0),
-            WrapContents = false, TabIndex = 0, Visible = !invoice };
-        left.Controls.AddRange([SelectBlanks,ClearSelection]);
         footer.Controls.AddRange([left,right]);
         CancelButton = close;
         Apply.Click += (_,_) => AcceptSelection();
 
         table.SuspendLayout();
-        table.ColumnCount = invoice ? 2 : 4;
+        table.ColumnCount = 4;
         table.RowCount = source.Rows.Count+1;
         table.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,L.English ? 178 : 212));
-        if (!invoice) {
-            table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,44));
-            table.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,L.English ? 128 : 142));
-        }
-        table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,invoice ? 100 : 56));
+        table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,44));
+        table.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,132));
+        table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,56));
         for (int i=0; i<table.RowCount; i++) table.RowStyles.Add(new RowStyle(SizeType.Absolute,32));
         Label Cell(string text, int col, int row, Color background, bool bold=false, bool center=false)
         {
@@ -141,14 +147,11 @@ internal sealed class TaxpayerDialog : Form
             label.Resize += (_,_) => Align();
             Align();
         }
-        const int field = 0, current = 1, action = 2;
-        int incoming = table.ColumnCount-1;
+        const int field = 0, current = 1, action = 2, incoming = 3;
         Cell(T("Field","ველი"),field,0,Luna.PanelColor,true);
-        if (!invoice) {
-            Cell(T("Current","არსებული"),current,0,Luna.PanelColor,true);
-            Cell(T("Action","მოქმედება"),action,0,Luna.PanelColor,true,true);
-        }
-        Cell(invoice ? "RS.ge" : T("Registry","რეესტრი"),incoming,0,Luna.PanelColor,true);
+        Cell(T("Current","არსებული"),current,0,Luna.PanelColor,true);
+        Cell(T("Action","მოქმედება"),action,0,Luna.PanelColor,true,true);
+        Cell(T("Registry","რეესტრი"),incoming,0,Luna.PanelColor,true);
         for (int row=1; row<=source.Rows.Count; row++) {
             var entry = source.Rows[row-1];
             var (caption,key) = Field(entry.Field);
@@ -158,68 +161,13 @@ internal sealed class TaxpayerDialog : Form
             var after = Cell(Display(entry.Field,entry.Incoming),incoming,row,bg,entry.Field==TaxpayerField.FullName);
             after.AccessibleName = "RS.ge • " + caption + " • " + after.Text;
             hints.SetToolTip(after,entry.Incoming);
-            if (invoice) continue;
             var before = Cell(Display(entry.Field,entry.Current),current,row,bg);
             before.AccessibleName = T("Current","არსებული") + " • " + caption + " • " + before.Text;
             hints.SetToolTip(before,entry.Current);
-            // Keep one grid for all four states. The checkbox slot is empty for
-            // non-actions, so the icons and captions line up even in wrapped rows.
-            bool add = entry.IsEmpty;
-            bool missing = string.IsNullOrWhiteSpace(entry.Incoming);
-            var (title, symbol, ink, tint) = !entry.CanImport
-                ? missing
-                    ? (T("No data","არ არის"),"Missing",Luna.Subtle,Color.FromArgb(241,242,244))
-                    : (T("Same","იგივე"),"Same",Color.FromArgb(32,74,130),Color.FromArgb(228,239,253))
-                : add
-                    ? (T("Add","დამატება"),"Insert",Color.FromArgb(19,96,51),Color.FromArgb(201,239,208))
-                    : (T("Replace","შეცვლა"),"Replace",Color.FromArgb(152,39,39),Color.FromArgb(255,216,211));
-            const int slot = 26;
-            var strip = new Panel { Dock = DockStyle.Fill, Margin = Padding.Empty, TabIndex = row,
-                BackColor = Luna.Contrast ? bg : tint, TabStop = false };
-            var verb = new Label { Text = title, Font = Luna.Toolbar, UseMnemonic = false,
-                TextAlign = ContentAlignment.MiddleLeft, Dock = DockStyle.Fill,
-                ForeColor = Luna.Contrast ? Luna.Ink : ink, BackColor = Color.Transparent };
-            var mark = Symbol(symbol);
-            mark.Width = 23;
-            strip.Controls.AddRange([verb,mark]);
-            table.Controls.Add(strip,action,row);
-            if (!entry.CanImport) {
-                strip.Padding = new Padding(slot,0,0,0);
-                verb.AccessibleName = caption + " • " + title;
-                var help = missing ? T("RS.ge returned no value. The current value stays unchanged.",
-                    "RS.ge-ზე მონაცემი არ არის. არსებული მნიშვნელობა უცვლელი დარჩება.")
-                    : T("The values match.","მონაცემები ემთხვევა.");
-                verb.AccessibleDescription = help;
-                foreach (Control part in new Control[]{strip,mark,verb}) hints.SetToolTip(part,help);
-                continue;
-            }
-            var select = new CheckBox {
-                CheckAlign = ContentAlignment.MiddleCenter, Dock = DockStyle.Left, Width = slot,
-                AutoSize = false, UseVisualStyleBackColor = false, BackColor = Color.Transparent,
-                TabIndex = 0, AccessibleName = title + " • " + caption,
-                AccessibleDescription = before.AccessibleName + " → " + after.AccessibleName
-            };
-            strip.Controls.Add(select);
-            strip.Cursor = Cursors.Hand;
-            choices.Add(entry.Field,select);
-            foreach (Control part in strip.Controls) hints.SetToolTip(part,select.AccessibleDescription);
-            strip.Paint += (_,e) => {
-                if (select.Focused) ControlPaint.DrawFocusRectangle(e.Graphics,Rectangle.Inflate(strip.ClientRectangle,-2,-2));
-            };
-            select.GotFocus += (_,_) => strip.Invalidate(true);
-            select.LostFocus += (_,_) => strip.Invalidate(true);
-            void Highlight() {
-                if (Luna.Contrast) return;
-                strip.BackColor = select.Checked ? tint : Luna.Mix(Color.White,tint,40);
-                before.BackColor = select.Checked && !add ? Color.FromArgb(255,236,233) : bg;
-                after.BackColor = select.Checked ? Color.FromArgb(222,246,222) : bg;
-            }
-            Highlight();
-            select.CheckedChanged += (_,_) => { Highlight(); UpdateSelection(); };
-            foreach (Control target in new Control[]{label,label.Controls[0],after,strip,mark,verb}) {
-                target.Cursor = Cursors.Hand;
-                target.Click += (_,_) => { select.Focus(); select.Checked = !select.Checked; };
-            }
+            var actions = new TaxpayerActions(decisions,entry.Field,caption,before,after,Picture,hints) { TabIndex=row };
+            actions.Changed += UpdateSelection;
+            Actions.Add(entry.Field,actions);
+            table.Controls.Add(actions,action,row);
         }
         table.ResumeLayout();
         viewport.Controls.Add(table);
@@ -239,8 +187,8 @@ internal sealed class TaxpayerDialog : Form
         table.SizeChanged += (_,_) => FitRows();
         Shown += (_,_) => {
             FitRows();
-            if (choices.Count>0) choices.Values.First().Focus();
-            else if (Apply.Enabled) Apply.Focus();
+            var first = Actions.Values.SelectMany(a=>a.Commands.Values).FirstOrDefault(b=>b.CanSelect);
+            if (first!=null) first.Focus();
             else close.Focus();
         };
         UpdateSelection();
@@ -281,8 +229,7 @@ internal sealed class TaxpayerDialog : Form
 
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
     {
-        // The read-only invoice table has no tab stops. Keep scrolling available
-        // when the focus is on a footer button or a comparison checkbox.
+        // Scrolling also works from a footer button and when all values match.
         if (viewport.VerticalScroll.Visible) {
             viewport.PerformLayout();
             int page = Math.Max(1,viewport.ClientSize.Height-LogicalToDeviceUnits(30));
@@ -301,72 +248,22 @@ internal sealed class TaxpayerDialog : Form
         return base.ProcessCmdKey(ref msg,keyData);
     }
 
-    // Used by both native UI smoke suites at normal and minimum window sizes.
-    internal void CheckLayout(bool compact = false)
-    {
-        if (!compact && table.Height>viewport.ClientSize.Height)
-            throw new InvalidOperationException($"RS.ge default view cuts off the table at {viewport.ClientSize.Height}/{table.Height}");
-        if (compact) {
-            var message = new Message();
-            if (!ProcessCmdKey(ref message,Keys.End) || table.Bottom>viewport.ClientSize.Height ||
-                !ProcessCmdKey(ref message,Keys.Home) || table.Top!=0)
-                throw new InvalidOperationException($"RS.ge keyboard scrolling failed at {table.Bounds} in {viewport.ClientSize} with {viewport.DisplayRectangle} and {viewport.AutoScrollMinSize}");
-        }
-        var widths = table.GetColumnWidths();
-        if (widths.Any(w=>w<=0) || viewport.HorizontalScroll.Visible)
-            throw new InvalidOperationException($"RS.ge comparison width {string.Join(",",widths)}");
-        int? iconLeft = null, textLeft = null;
-        foreach (Control cell in table.Controls) {
-            if (cell.Height<cell.Font.Height || !table.ClientRectangle.Contains(cell.Bounds))
-                throw new InvalidOperationException($"RS.ge cell {cell.Text} clipped at {cell.Bounds} in {table.Size}");
-            if (!review.InvoiceOnly && table.GetColumn(cell)==2 && table.GetRow(cell)>0) {
-                var actionIcon = cell.Controls.OfType<PictureBox>().Single();
-                var caption = cell.Controls.OfType<Label>().Single();
-                var check = cell.Controls.OfType<CheckBox>().SingleOrDefault();
-                iconLeft ??= actionIcon.Left;
-                textLeft ??= caption.Left;
-                if (actionIcon.Image==null || actionIcon.Left!=iconLeft || caption.Left!=textLeft ||
-                    actionIcon.Right>caption.Left || caption.PreferredWidth>caption.Width ||
-                    actionIcon.Top!=caption.Top || actionIcon.Height!=caption.Height ||
-                    (check!=null && (check.Right>actionIcon.Left || string.IsNullOrWhiteSpace(check.AccessibleName))))
-                    throw new InvalidOperationException($"Misaligned action {caption.Text} in {cell.Bounds} with {actionIcon.Bounds}, {caption.Bounds}");
-                continue;
-            }
-            foreach (var glyph in cell.Controls.OfType<PictureBox>())
-                if (Math.Abs(glyph.Top*2+glyph.Height-cell.Height)>1 || glyph.Right>cell.Padding.Left)
-                    throw new InvalidOperationException("Misaligned RS.ge field icon");
-        }
-        foreach (var h in new[]{21,22,25,28,33,42}) {
-            var row = new Rectangle(2,7,150,h);
-            var image = Luna.CenterIcon(row,4,16);
-            int text = Luna.CenterY(row,Font.Height);
-            if (!row.Contains(image) || Math.Abs(image.Top*2+image.Height-text*2-Font.Height)>1)
-                throw new InvalidOperationException("Inconsistent text and icon centre");
-        }
-    }
-
     void UpdateSelection()
     {
-        if (review.InvoiceOnly) {
-            Apply.Enabled = review.Rows[0].CanImport;
-            count.Text = T("Invoice name only","მხოლოდ სახელი");
-            return;
-        }
-        int selected = Selected.Length;
-        count.Text = T($"Selected   {selected} / {choices.Count}",$"არჩეულია   {selected} / {choices.Count}");
-        ClearSelection.Enabled = Apply.Enabled = selected > 0;
+        int changes = RegistryFields.Length;
+        count.Text = T($"Reviewed   {decisions.Count} / {decisions.AvailableCount}     •     Updates   {changes}",
+            $"განხილული   {decisions.Count} / {decisions.AvailableCount}     •     ცვლილება   {changes}");
+        Apply.Enabled = decisions.Count>0;
     }
 
     void AcceptSelection()
     {
-        if (!review.InvoiceOnly) {
-            var selected = Selected;
-            var replace = review.Rows.Where(r=>selected.Contains(r.Field) && !r.IsEmpty)
-                .Select(r=>Field(r.Field).Label).ToArray();
-            if (replace.Length>0 && !confirmReplacement(
-                T("Replace these existing values?","შეიცვალოს არსებული მონაცემები?") +
-                Environment.NewLine + string.Join(Environment.NewLine,replace))) return;
-        }
+        if (!Apply.Enabled) return;
+        var replace = review.Rows.Where(r=>decisions[r.Field]==TaxpayerChoice.Registry && !r.IsEmpty)
+            .Select(r=>Field(r.Field).Label).ToArray();
+        if (replace.Length>0 && !confirmReplacement(
+            T("Replace these existing values?","შეიცვალოს არსებული მონაცემები?") +
+            Environment.NewLine + string.Join(Environment.NewLine,replace))) return;
         DialogResult = DialogResult.OK;
     }
 

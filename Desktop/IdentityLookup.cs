@@ -60,9 +60,8 @@ internal sealed partial class DirectoryForm
         "Client"=>"building","Register"=>"application_view_detail","Help"=>"help","Bank"=>"book_open",
         "Time"=>"calendar","World"=>"world","Address"=>"house","Locked"=>"key","File"=>"application_view_list",
         "Find"=>"magnifier","OK"=>"accept","Cancel"=>"cancel",
-        "SelectBlanks"=>"table_select_all","ClearSelection"=>"table_row_delete",
-        "Insert"=>"table_row_insert","Replace"=>"table_replace",
-        "Same"=>"table_relationship","Missing"=>"table_select",
+        "Local"=>"table_row_delete","NoChange"=>"table_select_row",
+        "Registry"=>"table_row_insert","Undo"=>"arrow_undo",
         _=>throw new ArgumentOutOfRangeException(nameof(key))
     });
 
@@ -88,7 +87,7 @@ internal sealed partial class DirectoryForm
             var review=TaxpayerReview.ForClient(original,found);
             using var dialog=new TaxpayerDialog(review,TaxpayerIcon,Office.AppIcon);
             if(dialog.ShowDialog(this)!=DialogResult.OK||Stale())return;
-            int changed=review.ApplyTo(original,dialog.Selected);
+            int changed=review.ApplyTo(original,dialog.RegistryFields);
             if(changed==0)return;
             // Refresh even for metadata-only changes and keep the save/discard workflow.
             Touch();

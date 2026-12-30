@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.0-beta.13
+
+- Choose Keep local, No change or Use registry on each RS.ge row or across all eligible fields. Each choice shows a color preview and a single undo button.
+- Disable unavailable actions, preserve missing values and stage changes until confirmation. Keep the separate prompt for overwrites.
+- Test the five possible pairs of local and registry values, bulk choices, undo, keyboard focus and both interface languages.
+
 ## 1.0.0-beta.12
 
 - Place each RS.ge action between the current and registry values. Use compact FatCow table icons and labels for Add, Replace, Same and No data in both languages.

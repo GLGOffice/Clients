@@ -41,6 +41,7 @@ internal static class TaxpayerChecks
             CreatedUtc=DateTime.UtcNow.AddDays(-1), UpdatedUtc=DateTime.UtcNow, Metadata=[
                 new(){Key="rs.GE.Status",Value="აქტიური"},new(){Key="RS.ge.RegisteredSubject",Value="შპს"},
                 new(){Key="RS.ge.Sequestration",Value="preserve"},new(){Key="other",Value="local"}]};
+        CheckDecisions(check,client,result);
         var review = TaxpayerReview.ForClient(client,result);
         check(review.Rows.Count==9 && review.Rows.Count(r=>r.CanImport)==7 &&
             review.ApplyTo(client,[])==0 && client.Metadata.Count==4,"Review and empty selection have no side effects");
@@ -69,6 +70,38 @@ internal static class TaxpayerChecks
         var invoice = TaxpayerReview.ForInvoice(client.Name,result);
         try { invoice.ApplyTo(client,[TaxpayerField.FullName]); throw new Exception("Invoice changed the directory"); }
         catch (InvalidOperationException) { check(client.Name=="Current","Invoice comparison cannot write client records"); }
+    }
+
+    static void CheckDecisions(Action<bool,string> check,Client client,TaxpayerInfo info)
+    {
+        const TaxpayerChoice keep=TaxpayerChoice.Local, skip=TaxpayerChoice.NoChange, take=TaxpayerChoice.Registry;
+        var review=TaxpayerReview.ForClient(client,info with { NonResident="  " });
+        var decisions=new TaxpayerDecisions(review);
+        void Verify(TaxpayerField field,params TaxpayerChoice[] options) =>
+            check(Enum.GetValues<TaxpayerChoice>().Where(c=>decisions.Allows(field,c)).SequenceEqual(options),
+                "Allowed RS.ge decisions for "+field);
+        Verify(TaxpayerField.FullName,keep,skip,take);
+        Verify(TaxpayerField.RegisteredSubject);
+        Verify(TaxpayerField.Sequestration,keep);
+        Verify(TaxpayerField.VatPayer,skip,take);
+        Verify(TaxpayerField.NonResident);
+        check(decisions.Count==0&&decisions.AvailableCount==7&&!decisions.Choose(TaxpayerField.Sequestration,take)&&
+            !decisions.Choose(TaxpayerField.VatPayer,keep),"Empty sources cannot erase local data");
+        check(decisions.Choose(TaxpayerField.Status,take)&&!decisions.Choose(TaxpayerField.Status,keep)&&
+            decisions.RegistryFields.SequenceEqual([TaxpayerField.Status]),"Undo is required to reconsider a row");
+        decisions.Undo(TaxpayerField.Status);
+        check(decisions.Choose(TaxpayerField.Status,keep)&&decisions.RegistryFields.Length==0,"Undo then keep local");
+        decisions.ChooseAll(take);
+        check(decisions.Count==6&&decisions.RegistryFields.Length==6&&decisions[TaxpayerField.Sequestration]==null,
+            "Registry for all stages only imports");
+        decisions.ChooseAll(keep);
+        check(decisions.Count==3&&decisions.RegistryFields.Length==0&&decisions[TaxpayerField.VatPayer]==null,
+            "Local for all clears incompatible remote decisions");
+        decisions.ChooseAll(skip);
+        check(decisions.Count==6&&decisions.RegistryFields.Length==0&&decisions[TaxpayerField.Sequestration]==null,
+            "No change for all never imports");
+        check(client.Name=="Current"&&client.Metadata.Count==4&&client.Metadata[0].Value=="აქტიური",
+            "Staging never mutates a client");
     }
 
     sealed class Response : HttpMessageHandler
