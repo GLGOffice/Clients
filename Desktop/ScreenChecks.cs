@@ -368,8 +368,11 @@ internal sealed partial class DirectoryForm
                 Check(!compare.Choices.ContainsKey(TaxpayerField.Sequestration)&&
                     !compare.Choices.ContainsKey(TaxpayerField.RegisteredSubject),"Unavailable and matching fields protected");
                 Check(!compare.ClearSelection.Enabled&&compare.SelectBlanks.Enabled,"Only select blanks available initially");
-                Check(compare.Choices[TaxpayerField.Status].Text==(L.English?"Replace":"შეცვლა")&&
-                    compare.Choices[TaxpayerField.VatPayer].Text==(L.English?"Add":"დამატება"),"Label replacement and addition distinctly");
+                Check(compare.Choices[TaxpayerField.Status].AccessibleName!.StartsWith(L.English?"Replace":"შეცვლა")&&
+                    compare.Choices[TaxpayerField.VatPayer].AccessibleName!.StartsWith(L.English?"Add":"დამატება"),"Label replacement and addition distinctly");
+                var firstAction=compare.Choices[TaxpayerField.FullName];
+                Check(firstAction.Focus()&&compare.SelectNextControl(firstAction,true,true,true,false)&&
+                    compare.Choices[TaxpayerField.Status].Focused,"Tab skips read-only actions");
                 compare.CheckLayout();
                 Capture(compare,"-LookupInitial");
                 compare.Choices[TaxpayerField.Status].Checked=true;

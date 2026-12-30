@@ -131,16 +131,13 @@ internal sealed class TaxpayerDialog : Form
             table.Controls.Add(label,col,row);
             return label;
         }
-        void AddIcon(Label label, string key, int inset=0)
+        void AddIcon(Label label, string key)
         {
-            label.Padding = new Padding(inset+30,0,3,0);
+            label.Padding = new Padding(30,0,3,0);
             var glyph = Symbol(key);
             glyph.Dock = DockStyle.None;
             label.Controls.Add(glyph);
-            void Align() {
-                int left = label.LogicalToDeviceUnits(inset);
-                glyph.SetBounds(left,0,Math.Max(0,label.Padding.Left-left),label.ClientSize.Height);
-            }
+            void Align() => glyph.SetBounds(0,0,label.Padding.Left,label.ClientSize.Height);
             label.Resize += (_,_) => Align();
             Align();
         }
@@ -165,49 +162,61 @@ internal sealed class TaxpayerDialog : Form
             var before = Cell(Display(entry.Field,entry.Current),current,row,bg);
             before.AccessibleName = T("Current","არსებული") + " • " + caption + " • " + before.Text;
             hints.SetToolTip(before,entry.Current);
+            // Keep one grid for all four states. The checkbox slot is empty for
+            // non-actions, so the icons and captions line up even in wrapped rows.
+            bool add = entry.IsEmpty;
+            bool missing = string.IsNullOrWhiteSpace(entry.Incoming);
+            var (title, symbol, ink, tint) = !entry.CanImport
+                ? missing
+                    ? (T("No data","არ არის"),"Missing",Luna.Subtle,Color.FromArgb(241,242,244))
+                    : (T("Same","იგივე"),"Same",Color.FromArgb(32,74,130),Color.FromArgb(228,239,253))
+                : add
+                    ? (T("Add","დამატება"),"Insert",Color.FromArgb(19,96,51),Color.FromArgb(201,239,208))
+                    : (T("Replace","შეცვლა"),"Replace",Color.FromArgb(152,39,39),Color.FromArgb(255,216,211));
+            const int slot = 26;
+            var strip = new Panel { Dock = DockStyle.Fill, Margin = Padding.Empty, TabIndex = row,
+                BackColor = Luna.Contrast ? bg : tint, TabStop = false };
+            var verb = new Label { Text = title, Font = Luna.Toolbar, UseMnemonic = false,
+                TextAlign = ContentAlignment.MiddleLeft, Dock = DockStyle.Fill,
+                ForeColor = Luna.Contrast ? Luna.Ink : ink, BackColor = Color.Transparent };
+            var mark = Symbol(symbol);
+            mark.Width = 23;
+            strip.Controls.AddRange([verb,mark]);
+            table.Controls.Add(strip,action,row);
             if (!entry.CanImport) {
-                bool missing = string.IsNullOrWhiteSpace(entry.Incoming);
-                var state = Cell(missing ? T("No data","არ არის") : T("Same","იგივე"),action,row,
-                    Luna.Contrast ? bg : missing ? Color.FromArgb(241,242,244) : Color.FromArgb(228,239,253));
-                state.ForeColor = missing || Luna.Contrast ? Luna.Subtle : Color.FromArgb(32,74,130);
-                state.Font = Luna.Toolbar;
-                AddIcon(state,missing ? "Missing" : "Same",20);
-                state.AccessibleName = caption + " • " + state.Text;
+                strip.Padding = new Padding(slot,0,0,0);
+                verb.AccessibleName = caption + " • " + title;
                 var help = missing ? T("RS.ge returned no value. The current value stays unchanged.",
                     "RS.ge-ზე მონაცემი არ არის. არსებული მნიშვნელობა უცვლელი დარჩება.")
                     : T("The values match.","მონაცემები ემთხვევა.");
-                state.AccessibleDescription = help;
-                hints.SetToolTip(state,help);
-                hints.SetToolTip(state.Controls[0],help);
+                verb.AccessibleDescription = help;
+                foreach (Control part in new Control[]{strip,mark,verb}) hints.SetToolTip(part,help);
                 continue;
             }
-
-            // Each action remains a real checkbox for keyboard and screen reader users.
-            bool add = entry.IsEmpty;
-            string verb = add ? T("Add","დამატება") : T("Replace","შეცვლა");
-            Color ink = add ? Color.FromArgb(19,96,51) : Color.FromArgb(152,39,39);
-            Color tint = add ? Color.FromArgb(201,239,208) : Color.FromArgb(255,216,211);
             var select = new CheckBox {
-                Text = verb, UseMnemonic = false, Font = Luna.Toolbar, Dock = DockStyle.Fill, AutoSize = false,
-                Image = Picture(add ? "Insert" : "Replace"), ImageAlign = ContentAlignment.MiddleLeft,
-                TextImageRelation = TextImageRelation.ImageBeforeText, TextAlign = ContentAlignment.MiddleLeft,
-                CheckAlign = ContentAlignment.MiddleLeft, Padding = new Padding(8,0,3,0), Margin = Padding.Empty,
-                ForeColor = Luna.Contrast ? Luna.Ink : ink, UseVisualStyleBackColor = false,
-                TabIndex = row, Cursor = Cursors.Hand, AccessibleName = verb + " • " + caption,
+                CheckAlign = ContentAlignment.MiddleCenter, Dock = DockStyle.Left, Width = slot,
+                AutoSize = false, UseVisualStyleBackColor = false, BackColor = Color.Transparent,
+                TabIndex = 0, AccessibleName = title + " • " + caption,
                 AccessibleDescription = before.AccessibleName + " → " + after.AccessibleName
             };
-            table.Controls.Add(select,action,row);
+            strip.Controls.Add(select);
+            strip.Cursor = Cursors.Hand;
             choices.Add(entry.Field,select);
-            hints.SetToolTip(select,select.AccessibleDescription);
+            foreach (Control part in strip.Controls) hints.SetToolTip(part,select.AccessibleDescription);
+            strip.Paint += (_,e) => {
+                if (select.Focused) ControlPaint.DrawFocusRectangle(e.Graphics,Rectangle.Inflate(strip.ClientRectangle,-2,-2));
+            };
+            select.GotFocus += (_,_) => strip.Invalidate(true);
+            select.LostFocus += (_,_) => strip.Invalidate(true);
             void Highlight() {
-                if (Luna.Contrast) { select.BackColor = bg; return; }
-                select.BackColor = select.Checked ? tint : Luna.Mix(Color.White,tint,40);
+                if (Luna.Contrast) return;
+                strip.BackColor = select.Checked ? tint : Luna.Mix(Color.White,tint,40);
                 before.BackColor = select.Checked && !add ? Color.FromArgb(255,236,233) : bg;
                 after.BackColor = select.Checked ? Color.FromArgb(222,246,222) : bg;
             }
             Highlight();
             select.CheckedChanged += (_,_) => { Highlight(); UpdateSelection(); };
-            foreach (Control target in new Control[]{label,label.Controls[0],after}) {
+            foreach (Control target in new Control[]{label,label.Controls[0],after,strip,mark,verb}) {
                 target.Cursor = Cursors.Hand;
                 target.Click += (_,_) => { select.Focus(); select.Checked = !select.Checked; };
             }
@@ -306,14 +315,22 @@ internal sealed class TaxpayerDialog : Form
         var widths = table.GetColumnWidths();
         if (widths.Any(w=>w<=0) || viewport.HorizontalScroll.Visible)
             throw new InvalidOperationException($"RS.ge comparison width {string.Join(",",widths)}");
+        int? iconLeft = null, textLeft = null;
         foreach (Control cell in table.Controls) {
             if (cell.Height<cell.Font.Height || !table.ClientRectangle.Contains(cell.Bounds))
                 throw new InvalidOperationException($"RS.ge cell {cell.Text} clipped at {cell.Bounds} in {table.Size}");
-            if (cell is CheckBox check) {
-                if (table.GetColumn(check)!=2 || check.Image==null || string.IsNullOrWhiteSpace(check.AccessibleName))
-                    throw new InvalidOperationException("Missing RS.ge action icon, name or column");
-                if (check.GetPreferredSize(Size.Empty).Width>check.Width)
-                    throw new InvalidOperationException($"Clipped RS.ge action {check.Text} in {check.Width}");
+            if (!review.InvoiceOnly && table.GetColumn(cell)==2 && table.GetRow(cell)>0) {
+                var actionIcon = cell.Controls.OfType<PictureBox>().Single();
+                var caption = cell.Controls.OfType<Label>().Single();
+                var check = cell.Controls.OfType<CheckBox>().SingleOrDefault();
+                iconLeft ??= actionIcon.Left;
+                textLeft ??= caption.Left;
+                if (actionIcon.Image==null || actionIcon.Left!=iconLeft || caption.Left!=textLeft ||
+                    actionIcon.Right>caption.Left || caption.PreferredWidth>caption.Width ||
+                    actionIcon.Top!=caption.Top || actionIcon.Height!=caption.Height ||
+                    (check!=null && (check.Right>actionIcon.Left || string.IsNullOrWhiteSpace(check.AccessibleName))))
+                    throw new InvalidOperationException($"Misaligned action {caption.Text} in {cell.Bounds} with {actionIcon.Bounds}, {caption.Bounds}");
+                continue;
             }
             foreach (var glyph in cell.Controls.OfType<PictureBox>())
                 if (Math.Abs(glyph.Top*2+glyph.Height-cell.Height)>1 || glyph.Right>cell.Padding.Left)
