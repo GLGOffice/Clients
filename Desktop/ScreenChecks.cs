@@ -360,7 +360,9 @@ internal sealed partial class DirectoryForm
         var example=new Client {TaxId=root.TaxId,Name=root.Name,Metadata=[
             new(){Key="RS.ge.Status",Value="პასიური"},new(){Key="RS.ge.RegisteredSubject",Value="შპს"},
             new(){Key="RS.ge.Sequestration",Value="შენახული მნიშვნელობა"}]};
-        using(var compare=new TaxpayerDialog(TaxpayerReview.ForClient(example,sampleRs),TaxpayerIcon,Office.AppIcon)){
+        string? declinedPrompt=null;
+        using(var compare=new TaxpayerDialog(TaxpayerReview.ForClient(example,sampleRs),TaxpayerIcon,Office.AppIcon,
+            text=>{declinedPrompt=text;return false;})){
             DialogShot("-Lookup",()=>compare.ShowDialog(this),_=>{
                 Check(!compare.Apply.Enabled&&compare.Selected.Length==0,"Opt in to each import");
                 Check(!compare.Choices.ContainsKey(TaxpayerField.Sequestration)&&
@@ -371,8 +373,13 @@ internal sealed partial class DirectoryForm
                 compare.CheckLayout();
                 Capture(compare,"-Lookup");
                 compare.Size=compare.MinimumSize;
-                Application.DoEvents();compare.CheckLayout();
+                Application.DoEvents();compare.CheckLayout(compact:true);
                 Capture(compare,"-LookupSmall");
+                compare.Apply.PerformClick();
+                Check(declinedPrompt?.Contains(L.English?"RS.ge status":"სტატუსი RS.ge-ზე")==true&&
+                    !declinedPrompt.Contains(L.English?"VAT payer":"დღგ-ის გადამხდელი")&&
+                    compare.DialogResult==DialogResult.None&&compare.Selected.Length==2,
+                    "Declining replacement stays in the review and preserves the selection");
                 compare.DialogResult=DialogResult.Cancel;
             });
             Check(example.Metadata.Count==3&&example.Metadata[0].Value=="პასიური","Cancel preserves existing values");
