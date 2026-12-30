@@ -14,16 +14,6 @@ internal sealed partial class DirectoryForm
         }
     }
 
-    static bool Matches(Client c,string term,string digits)
-    {
-        if(term.Length==0)return true;
-        bool Contains(string? part)=>part?.Contains(term,StringComparison.OrdinalIgnoreCase)==true;
-        return Contains(c.Name)||Contains(c.TradeName)||Contains(c.TaxId)||Contains(c.City)||
-            c.Phones.Any(p=>digits.Length>0&&p.Value.Contains(digits,StringComparison.Ordinal))||
-            c.Phones.Concat(c.Emails).Concat(c.Locations).Any(x=>Contains(x.Value)||Contains(x.Person))||
-            c.Locations.Any(x=>Contains(x.City)||Contains(x.Region)||Contains(x.Street)||Contains(x.District)||Contains(x.Country));
-    }
-
     void Rebuild(bool filtering=false)
     {
         if(loading)return;
@@ -46,12 +36,18 @@ internal sealed partial class DirectoryForm
             var formatted=new Dictionary<string,string>();
             var tags=db.Categories.Records.ToDictionary(x=>x.Id);
             tree.SetTags(tags);
-            var visible=all.Where(c=>Matches(c,term,digits)).ToList();
+            DirectoryRow Row(Client c)=>new(c,c.CategoryIds.Where(tags.ContainsKey).Select(id=>tags[id]).ToArray(),
+                "","",c.Phones.Find(p=>p.IsPrimary),c.Emails.Find(x=>x.IsPrimary),c.Locations.Find(x=>x.IsPrimary));
+            Dictionary<Guid,DirectoryRow> results=term.Length==0?[]:all.Select(c=>DirectoryPresenter.Match(Row(c),FindField.All,term,digits))
+                .OfType<DirectoryRow>().ToDictionary(row=>row.Client.Id);
+            var visible=term.Length==0?all:all.Where(c=>results.ContainsKey(c.Id)).ToList();
             var matching=visible.Select(c=>c.Id).ToHashSet();
             // An edit can invalidate the current search. Keep the edited client on screen.
             if(!filtering&&current!=null&&term.Length>0&&!matching.Contains(current.Id)){
                 search.Clear();term="";visible=all;matching=byId.Keys.ToHashSet();
             }
+            tree.Filter(term.Length>0);
+            resultOptions.Visible=tree.Filtering;
             matches=visible.Count;
             var keyMode=(view,view==2?level.SelectedIndex:0);
             previous=term.Length==0?keyMode:null;
@@ -60,7 +56,7 @@ internal sealed partial class DirectoryForm
             SectionNode Group(string? value,string icon,Category? category=null){
                 string key=$"{view}:"+(category?.Id.ToString()??value?.Trim()??"");
                 if(!groups.TryGetValue(key,out var group)){
-                    string label=string.IsNullOrWhiteSpace(value)?"მითითებული არ არის":value;
+                    string label=string.IsNullOrWhiteSpace(value)?L.Unspecified:value;
                     group=new SectionNode(key,label,icon,category);
                     groups.Add(key,group);
                     if(selectedSection==key&&current==null&&!filtering)focus=group;
@@ -68,13 +64,15 @@ internal sealed partial class DirectoryForm
                 return group;
             }
             ClientNode Node(Client c,TreeNode? parentNode=null,bool related=false){
-                var address=c.Locations.Find(x=>x.IsPrimary);
-                var phone=c.Phones.Find(x=>x.IsPrimary)?.Value;
+                var row=tree.Filtering&&results.TryGetValue(c.Id,out var result)?result:Row(c);
+                var address=row.Address;
+                var phone=row.Phone?.Value;
                 if(phone!=null&&!formatted.ContainsKey(phone))formatted.Add(phone,PhoneText(phone));
                 var node=new ClientNode(c,phone==null?"":formatted[phone],address?.City??c.City??"",
-                    c.Emails.Find(x=>x.IsPrimary)?.Value??"",address?.Value??"");
-                node.Badges=c.CategoryIds.Where(tags.ContainsKey).Select(id=>tags[id]).ToArray();
-                if(node.Badges.Length>0)node.ToolTipText+=Environment.NewLine+string.Join(", ",node.Badges.Select(b=>b.Label));
+                    row.Email?.Value??"",address?.Value??c.Address??""){Result=tree.Filtering?row:null};
+                node.Badges=row.Categories;
+                if(!tree.Filtering)node.ToolTipText=c.ToString()+(c.Archived?L.ArchiveSuffix:"");
+                else if(node.Badges.Length>0)node.ToolTipText+=Environment.NewLine+string.Join(", ",node.Badges.Select(b=>b.Label));
                 if(!related&&matching.Contains(c.Id)){
                     firstMatch??=node;
                     if(current==c&&(focus==null||selectedGroup==parentNode?.Name))focus=node;
@@ -149,11 +147,12 @@ internal sealed partial class DirectoryForm
                 tree.TopNode=group;
         }finally{tree.EndUpdate();loading=false;Info();}
         Visit(tree.SelectedNode);
+        RefreshContactPane();
     }
     void SelectEntity(Client? c)
     {
         bool sameRecord=current!=null&&c!=null&&current.Id==c.Id;
-        request?.Cancel();loading=true;current=c;
+        StopLookup();loading=true;current=c;
         try{
             editor.Visible=c!=null;overview.Visible=empty.Visible=false;
             editor.Enabled=rs.Enabled=c!=null;
@@ -178,21 +177,21 @@ internal sealed partial class DirectoryForm
     void EditCategory(Category? category)
     {
         if(folder==null)Open();if(folder==null)return;
-        using var dialog=new EntryDialog(category==null?"ახალი კატეგორია":"კატეგორიის შეცვლა","tag","საერთო კატეგორიები");
-        var label=dialog.Field("სახელი",category?.Label);
+        using var dialog=new EntryDialog(category==null?L.NewCategoryLabel:L.EditCategory,"tag",L.SharedCategories);
+        var label=dialog.Field(L.NameLabel,category?.Label);
         var color=new Button{Height=29,BackColor=category==null?Color.SteelBlue:Art.ColorOf(category)};
         void Swatch(){
             var c=color.BackColor;
             dialog.PreviewTag(c);
             color.ForeColor=(299*c.R+587*c.G+114*c.B)>140000?Color.Black:Color.White;
-            color.Text=$"{c.R}, {c.G}, {c.B}     •     ფერის არჩევა…";
+            color.Text=(L.English ? $"{c.R}, {c.G}, {c.B}     •     Choose color…" : $"{c.R}, {c.G}, {c.B}     •     ფერის არჩევა…");
         }
         Swatch();
         color.Click+=(_,_)=>{using var pick=new ColorDialog{Color=color.BackColor,FullOpen=true};if(pick.ShowDialog(dialog)==DialogResult.OK)color.BackColor=pick.Color;Swatch();};
         dialog.Row("RGB",color);
         if(!dialog.Accept(this,()=>{
             if(string.IsNullOrWhiteSpace(label.Text)||db.Categories.Records.Any(x=>x!=category&&x.Label.Equals(label.Text.Trim(),StringComparison.OrdinalIgnoreCase)))
-                throw new InvalidDataException("შეიყვანეთ უნიკალური სახელი.");
+                throw new InvalidDataException(L.EnterAUniqueName);
         }))return;
         if(category==null){
             category=new Category{Id=Guid.NewGuid()};db.Categories.Records.Add(category);
@@ -201,23 +200,6 @@ internal sealed partial class DirectoryForm
         category.UpdatedUtc=DateTime.UtcNow;changes=true;SelectEntity(current);Rebuild();
         if(browser.Visible)browser.Bind(db,browser.Selected?.Client.Id,false);
     }
-    DecisionDialog PreviewName(string id,string original,string found)=>new("RS.ge","გამოვიყენოთ მოძიებული დასახელება?",
-        $"ს/კ   {id}"+Environment.NewLine+"ახლა   "+original+Environment.NewLine+"RS.ge   "+found,"გამოყენება","magnifier");
-
-    CancellationTokenSource? request;
-    async void Lookup(object? sender,EventArgs e)
-    {
-        if(request!=null){request.Cancel();return;}
-        var original=current;if(original==null)return;
-        using var cancel=request=new();rs.Text="გაუქმება";rs.Image=null;
-        string id=vat.Text,before=legal.Text;
-        try{
-            var name=await new TaxpayerLookup().NameAsync(id,cancel.Token);
-            if(!IsDisposed&&!cancel.IsCancellationRequested&&current==original&&id==vat.Text&&before==legal.Text){
-                using var preview=PreviewName(id,before,name);
-                if(preview.ShowDialog(this)==DialogResult.Yes){legal.Text=name;Rebuild();}
-            }
-        }catch(Exception ex){if(!IsDisposed&&!cancel.IsCancellationRequested)MessageBox.Show(this,ex.Message);}
-        finally{request=null;if(!IsDisposed){rs.Text="RS.ge";rs.Image=Art.Icon("magnifier");}}
-    }
+    DecisionDialog PreviewName(string id,string original,string found)=>new("RS.ge",L.UseTheNameFoundOnRSGe,
+        (L.English ? $"VAT ID   {id}" : $"ს/კ   {id}")+Environment.NewLine+L.CurrentPrefix+original+Environment.NewLine+"RS.ge   "+found,L.Apply,"magnifier");
 }

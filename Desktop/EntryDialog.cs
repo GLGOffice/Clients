@@ -1,11 +1,11 @@
 internal sealed class EntryDialog : Form
 {
     readonly TableLayoutPanel table=new(){Dock=DockStyle.Fill,ColumnCount=4,AutoScroll=true,Padding=new Padding(11,10,11,10)};
-    readonly Button ok=Office.Button("გამოყენება","accept",134);
+    readonly Button ok=Office.Button(L.Apply,"accept",134);
     readonly Label error=new(){
         Dock=DockStyle.Bottom,Height=29,Padding=new Padding(15,0,0,0),
         ForeColor=Office.Contrast?SystemColors.WindowText:Color.DarkRed,Visible=false,
-        TextAlign=ContentAlignment.MiddleLeft,AccessibleName="შეცდომა"
+        TextAlign=ContentAlignment.MiddleLeft,AccessibleName=L.Error
     };
     readonly PictureBox badge=new(){Dock=DockStyle.Left,Width=44,SizeMode=PictureBoxSizeMode.CenterImage,BackColor=Color.Transparent};
     internal void PreviewTag(Color c){
@@ -27,7 +27,7 @@ internal sealed class EntryDialog : Form
         table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));
         table.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,112));
         table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,50));
-        var banner=new Band{Dock=DockStyle.Top,Height=56,Padding=new Padding(13,3,10,3)};
+        var banner=new PaneHeader(secondary:true){Height=56,Padding=new Padding(13,3,10,3)};
         badge.Image=Art.Large(icon);
         var heading=new Label{Text=title,AutoEllipsis=true,TextAlign=ContentAlignment.MiddleLeft,
             Font=Office.Heading,Dock=DockStyle.Top,Height=28,BackColor=Color.Transparent,UseMnemonic=false};
@@ -36,7 +36,7 @@ internal sealed class EntryDialog : Form
         banner.Controls.AddRange([subhead,heading,badge]);
         var buttons=new FlowLayoutPanel{FlowDirection=FlowDirection.RightToLeft,Height=52,Dock=DockStyle.Bottom,
             BackColor=Office.PanelColor,Padding=new Padding(0,8,11,0)};
-        var cancel=Office.Button("გაუქმება","cancel",115);
+        var cancel=Office.Button(L.Cancel,"cancel",115);
         cancel.DialogResult=DialogResult.Cancel;
         buttons.Controls.AddRange([cancel,ok]);
         AcceptButton=ok;CancelButton=cancel;
@@ -75,12 +75,12 @@ internal sealed class EntryDialog : Form
     {
         int row=NewRow(29);
         if(field.Enabled){
-            field.AccessibleName="ძირითადი";
+            field.AccessibleName=L.Primary;
             field.AutoSize=true;
             field.Anchor=AnchorStyles.Left;
             table.Controls.Add(field,1,row);table.SetColumnSpan(field,3);
         }else{
-            var status=new Label{Text="      ძირითადი",Image=Art.Icon("star"),ImageAlign=ContentAlignment.MiddleLeft,
+            var status=new Label{Text=L.PrimaryCaption,Image=Art.Icon("star"),ImageAlign=ContentAlignment.MiddleLeft,
                 TextAlign=ContentAlignment.MiddleLeft,ForeColor=Office.Ink,Font=Office.Toolbar,Dock=DockStyle.Fill};
             table.Controls.Add(status,1,row);table.SetColumnSpan(status,3);
         }
@@ -131,12 +131,17 @@ internal sealed class DecisionDialog:Form
             BorderStyle=BorderStyle.None,BackColor=Office.Paper,ForeColor=Office.Subtle,AccessibleName=heading,Location=new Point(65,42),Size=new Size(424,boxHeight)};
         ClientSize=new(510,42+boxHeight+14+buttons.Height);
         Button Choice(string text,DialogResult answer){
-            var button=new RaisedButton{Text=text,DialogResult=answer,Height=30,Width=136,UseVisualStyleBackColor=true,ForeColor=SystemColors.ControlText};
+            string symbol=answer switch{
+                DialogResult.Cancel=>"cancel",DialogResult.No=>"delete",_ when icon=="magnifier"=>"accept",_=>icon
+            };
+            var button=new RaisedButton{Text=text,AccessibleName=text,DialogResult=answer,Height=30,Width=152,
+                Image=Art.Icon(symbol),TextImageRelation=TextImageRelation.ImageBeforeText,
+                UseVisualStyleBackColor=true,ForeColor=SystemColors.ControlText};
             buttons.Controls.Add(button);return button;
         }
-        var cancel=Choice("გაუქმება",DialogResult.Cancel);
+        var cancel=Choice(L.Cancel,DialogResult.Cancel);
         CancelButton=cancel;
-        if(offerDiscard)Choice("არ შეინახო",DialogResult.No);
+        if(offerDiscard)Choice(L.DonTSave,DialogResult.No);
         var confirm=Choice(action,DialogResult.Yes);
         AcceptButton=offerDiscard?confirm:cancel;
         Controls.AddRange([badge,message,value,buttons]);

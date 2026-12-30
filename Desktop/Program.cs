@@ -9,9 +9,13 @@ internal static class Program
         CultureInfo.CurrentCulture=CultureInfo.InvariantCulture;
         ApplicationConfiguration.Initialize();
         if(args.Contains("--ui-smoke"))Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
+        var preference = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "GLGOffice", "Clients", "language.txt");
+        LanguageMenu.Initialize(preference, args);
         using var app=new DirectoryForm();
-        if(args.Contains("--ui-smoke")){try{app.Verify();}catch(Exception ex){File.WriteAllText("ui-error.txt",ex.ToString());Environment.ExitCode=1;}return;}
-        Application.Run(app);
+        if(args.Contains("--ui-smoke")){try{app.Verify();DirectoryForm.VerifyLanguageSwitch();}catch(Exception ex){File.WriteAllText("ui-error.txt",ex.ToString());Environment.ExitCode=1;}return;}
+        using var session = DirectoryForm.Session(app, preference);
+        Application.Run(session);
     }
 }
 internal static class Art
@@ -57,20 +61,22 @@ internal sealed partial class DirectoryForm : Form
     readonly HashSet<Guid> drafts=[];
     bool dirty=>changes||drafts.Count>0;
     readonly DirectoryTree tree=new();
-    readonly ComboBox mode=MenuList("დაჯგუფება"),level=MenuList("მდებარეობის დონე"),parent=MenuList("მშობელი");
-    readonly TextBox search=Input("ძებნა • სახელი ან ს/კ"),legal=Input("სახელწოდება"),vat=Input("ს/კ"),trade=Input("ბრენდი");
-    readonly ComboBox tax=MenuList("გადასახადის გადამხდელი");
-    readonly CheckBox archived=new(){Text="არქივში",AutoSize=true};
-    readonly Button goParent=new RaisedButton{Dock=DockStyle.Right,Width=32,Image=Art.Icon("group"),AccessibleName="მშობელი კლიენტის გახსნა"};
+    readonly ComboBox mode=MenuList(L.GroupBy),level=MenuList(L.LocationLevel),parent=MenuList(L.Parent);
+    readonly TextBox search=Input(L.FindByNameOrVATID),legal=Input(L.LegalName),vat=Input(L.VATID),trade=Input(L.Brand);
+    readonly ComboBox tax=MenuList(L.Taxpayer);
+    readonly CheckBox archived=new(){Text=L.IsArchived,AutoSize=true};
+    readonly Button goParent=new RaisedButton{Dock=DockStyle.Right,Width=32,Image=Art.Icon("group"),AccessibleName=L.OpenParentClient};
     readonly ToolStripStatusLabel status=new(){Spring=true,TextAlign=ContentAlignment.MiddleLeft};
     readonly Panel title=new(){Dock=DockStyle.Fill,Padding=new Padding(7,4,7,4),BackColor=Office.Wash};
     readonly Label dates=new(){Dock=DockStyle.Bottom,Height=26,Font=Office.Toolbar,BackColor=Office.PanelColor,ForeColor=Office.Ink,TextAlign=ContentAlignment.MiddleLeft,AutoEllipsis=true};
     readonly Panel editor=new(){Dock=DockStyle.Fill,Padding=new Padding(0,3,5,5)};
     readonly ListView categories=new(){Dock=DockStyle.Fill,CheckBoxes=true,View=View.Details,HeaderStyle=ColumnHeaderStyle.None,
-        MultiSelect=false,FullRowSelect=true,HideSelection=false,AccessibleName="კატეგორიები",SmallImageList=new ImageList{ColorDepth=ColorDepth.Depth32Bit}};
+        MultiSelect=false,FullRowSelect=true,HideSelection=false,AccessibleName=L.Categories,SmallImageList=new ImageList{ColorDepth=ColorDepth.Depth32Bit}};
     readonly TabControl tabs=new(){Dock=DockStyle.Fill,ImageList=Art.Icons,Padding=new Point(4,5),Font=Office.Toolbar};
     readonly List<ListView> lists=[];
-    readonly Button rs=new RaisedButton{Dock=DockStyle.Right,Width=72,Text="RS.ge",Image=Art.Icon("magnifier"),TextImageRelation=TextImageRelation.ImageBeforeText,AccessibleName="RS.ge • სახელის მოძიება ს/კ-ით"};
+    readonly Button rs=new RaisedButton{Font=Office.Toolbar,Width=200,TextImageRelation=TextImageRelation.ImageBeforeText};
+    readonly ToolTip lookupTips=new();
+    readonly Image lookupIcon=Art.Icon("magnifier"),cancelIcon=Art.Icon("cancel");
     static ComboBox MenuList(string name)=>new(){DropDownStyle=ComboBoxStyle.DropDownList,AccessibleName=name,Dock=DockStyle.Top,DropDownWidth=340};
     static TextBox Input(string name)=>new(){PlaceholderText=name,AccessibleName=name,Dock=DockStyle.Top};
     static ToolStrip Bar()=>new(){Renderer=Office.Renderer,Font=Office.Toolbar,Padding=new Padding(3,3,3,3),ForeColor=Office.Ink,ImageScalingSize=new Size(16,16)};
@@ -82,7 +88,7 @@ internal sealed partial class DirectoryForm : Form
     internal DirectoryForm()
     {
         AutoScaleDimensions=new SizeF(96,96);
-        Text="GLGOffice  —  კლიენტები";Font=Office.Body;Icon=Office.AppIcon;BackColor=Office.PanelColor;AutoScaleMode=AutoScaleMode.Dpi;
+        Text=L.ClientTitle;Font=Office.Body;Icon=Office.AppIcon;BackColor=Office.PanelColor;AutoScaleMode=AutoScaleMode.Dpi;
         ClientSize=new(1180,732);MinimumSize=new(974,554);StartPosition=FormStartPosition.CenterScreen;
         var split=new SplitContainer{Dock=DockStyle.Fill,Width=1180,SplitterDistance=352,Panel1MinSize=275,Panel2MinSize=656,FixedPanel=FixedPanel.Panel1,SplitterWidth=5};
         split.SizeChanged+=(_,_)=>{
@@ -90,17 +96,17 @@ internal sealed partial class DirectoryForm : Form
             if(limit>=split.Panel1MinSize&&split.SplitterDistance>limit)split.SplitterDistance=limit;
         };
         InstallCommands(split);
-        mode.Items.AddRange(["იერარქია","კატეგორიები","მდებარეობა","დამატების თარიღი","ცვლილების თარიღი","სია","კავშირები"]);
-        level.Items.AddRange(["ქვეყანა","რეგიონი","ქალაქი","რაიონი","ქუჩა"]);
+        mode.Items.AddRange([L.Hierarchy,L.Categories,L.Location,L.DateAdded,L.DateModified,L.FlatList,L.Links]);
+        level.Items.AddRange([L.Country,L.Region,L.City,L.District,L.Street]);
         mode.SelectedIndex=0;level.SelectedIndex=2;
         BuildExplorer(split.Panel1);
         BuildPages(split.Panel2);
         BuildEditor();
-        Page("ტელეფონი","telephone","ნიშნული","ნომერი","პირი");
-        Page("ელფოსტა","email","ნიშნული","ელფოსტა","პირი");
-        Page("მისამართი","house","ნიშნული","მისამართი","ქალაქი");
-        Page("მონაცემები","book_open","ველი","მნიშვნელობა");
-        Page("კავშირები","link","კავშირი","კლიენტი");
+        Page(L.Phone,"telephone",L.Label,L.Number,L.Person);
+        Page(L.Email,"email",L.Label,L.Email,L.Person);
+        Page(L.Address,"house",L.Label,L.Address,L.City);
+        Page(L.Metadata,"application_view_list",L.Field,L.Value);
+        Page(L.Links,"link",L.Link,L.Client);
         BuildSummary();
         Luna.StyleTabs(tabs);
         InstallInline();
@@ -108,8 +114,8 @@ internal sealed partial class DirectoryForm : Form
         mode.SelectedIndexChanged+=(_,_)=>Rebuild();
         level.SelectedIndexChanged+=(_,_)=>Rebuild();
         search.TextChanged+=(_,_)=>Rebuild(true);
-        legal.TextChanged+=(_,_)=>{if(!loading&&current!=null){current.Name=legal.Text.Trim();Touch();}};
-        vat.TextChanged+=(_,_)=>{if(!loading&&current!=null){current.TaxId=Optional(vat.Text);Touch();}};
+        legal.TextChanged+=(_,_)=>{if(!loading&&current!=null){StopLookup();current.Name=legal.Text.Trim();Touch();}};
+        vat.TextChanged+=(_,_)=>{if(!loading&&current!=null){current.TaxId=Optional(vat.Text);Touch();QueueLookup();}};
         trade.TextChanged+=(_,_)=>{if(!loading&&current!=null){current.TradeName=Optional(trade.Text);Touch();}};
         tax.SelectionChangeCommitted+=(_,_)=>{if(!loading&&current!=null){current.IsTaxPayer=tax.SelectedIndex switch{1=>true,2=>false,_=>(bool?)null};Touch();Rebuild();}};
         archived.CheckedChanged+=(_,_)=>{if(!loading&&current!=null){current.Archived=archived.Checked;Touch();Rebuild();}};
@@ -126,15 +132,15 @@ internal sealed partial class DirectoryForm : Form
                 BeginInvoke(new Action(()=>Rebuild()));
             }
         };
-        FormClosing+=(_,e)=>{if(!FinishField(true)||!ConfirmPendingChanges())e.Cancel=true;else request?.Cancel();};
+        FormClosing+=(_,e)=>{if(!FinishField(true)||!ConfirmPendingChanges())e.Cancel=true;else StopLookup();};
         Rebuild();
     }
     static string? Optional(string? value)=>string.IsNullOrWhiteSpace(value)?null:value.Trim();
     void Info(){
-        status.Text=folder??"საქაღალდის გახსნა  (Ctrl+O)";
+        status.Text=folder??L.OpenFolderCtrlO;
         int visibleCount=browser.Visible?browser.Results.Items.Count:matches;
-        count.Text=$"{visibleCount} / {db.Clients.Records.Count} კლიენტი";
-        state.Text=dirty?"შესანახია":folder==null?"მზადაა":"შენახულია";
+        count.Text=(L.English ? $"{visibleCount} / {db.Clients.Records.Count} clients" : $"{visibleCount} / {db.Clients.Records.Count} კლიენტი");
+        state.Text=dirty?L.Unsaved:folder==null?L.Ready:L.Saved;
         saveButton.Enabled=dirty;
         childButton.Enabled=CommandClient!=null;
         showList.Checked=browser.Visible;
@@ -142,7 +148,7 @@ internal sealed partial class DirectoryForm : Form
         showCard.Enabled=!browser.Visible||browser.Selected!=null;
         discardDraft.Visible=!browser.Visible&&current!=null&&drafts.Contains(current.Id);
         Caption();
-        if(current!=null)dates.Text=$"  დამატება   {current.CreatedUtc.ToLocalTime():dd.MM.yyyy HH:mm}          ცვლილება   {current.UpdatedUtc.ToLocalTime():dd.MM.yyyy HH:mm}";
+        if(current!=null)dates.Text=(L.English ? $"  Added   {current.CreatedUtc.ToLocalTime():dd.MM.yyyy HH:mm}          Modified   {current.UpdatedUtc.ToLocalTime():dd.MM.yyyy HH:mm}" : $"  დამატება   {current.CreatedUtc.ToLocalTime():dd.MM.yyyy HH:mm}          ცვლილება   {current.UpdatedUtc.ToLocalTime():dd.MM.yyyy HH:mm}");
         else dates.Text="";
     }
     void Touch(){
@@ -156,15 +162,15 @@ internal sealed partial class DirectoryForm : Form
         var draft=current;
         if(draft==null||!drafts.Contains(draft.Id))return;
         if(db.Clients.Records.Any(c=>c.ParentId==draft.Id||c.Links.Any(l=>l.TargetId==draft.Id)))
-            throw new InvalidOperationException("ჯერ შეცვალეთ ქვეკლიენტების მშობელი ან წაშალეთ კავშირები.");
-        using var question=new DecisionDialog("ახალი კლიენტი","გაუქმდეს ახალი კლიენტი?",draft.ToString(),"არ შეინახო","delete");
+            throw new InvalidOperationException(L.ReassignSubclientsOrRemoveLinksFirst);
+        using var question=new DecisionDialog(L.NewClient,L.DiscardThisNewClient,draft.ToString(),L.DonTSave,"delete");
         if(question.ShowDialog(this)!=DialogResult.Yes)return;
         drafts.Remove(draft.Id);db.Clients.Records.Remove(draft);
         Reveal(db.Clients.Records.Find(x=>x.Id==draft.ParentId)??db.Clients.Records.FirstOrDefault());
     }
     bool ConfirmPendingChanges(){
         if(!dirty)return true;
-        using var question=new DecisionDialog("ცვლილებები","შევინახოთ ცვლილებები?",folder??"", "შენახვა","disk",true);
+        using var question=new DecisionDialog(L.Changes,L.SaveChanges,folder??"", L.Save,"disk",true);
         var answer=question.ShowDialog(this);
         if(answer==DialogResult.No)return true;
         if(answer!=DialogResult.Yes)return false;
@@ -183,14 +189,14 @@ internal sealed partial class DirectoryForm : Form
         SelectEntity(db.Clients.Records.Find(x=>x.Id==selected)??db.Clients.Records.OrderBy(x=>x.Name).FirstOrDefault());Rebuild();
         if(browser.Visible)browser.Bind(db,selected,changing);
         else if(changing)resetDirectoryOnShow=true;
-        if(dirty)status.Text="კონტაქტები გარდაიქმნა • შეამოწმეთ და შეინახეთ • "+path;
+        if(dirty)status.Text=L.ContactsConvertedReviewAndSave+path;
     }
     void Add(Guid? owner){
         if(folder==null)Open();if(folder==null)return;
         HideDirectory();
         var now=DateTime.UtcNow;
         var c=new Client{Id=Guid.NewGuid(),CreatedUtc=now,UpdatedUtc=now,ParentId=owner};
-        drafts.Add(c.Id);db.Clients.Records.Add(c);search.Clear();mode.SelectedIndex=0;SelectEntity(c);Touch();Rebuild();tabs.SelectedIndex=0;legal.Focus();legal.SelectAll();
+        drafts.Add(c.Id);db.Clients.Records.Add(c);search.Clear();mode.SelectedIndex=0;SelectEntity(c);Touch();Rebuild();tabs.SelectedIndex=0;vat.Focus();vat.SelectAll();
     }
     void Save(){
         if(folder==null||!dirty)return;
@@ -199,15 +205,15 @@ internal sealed partial class DirectoryForm : Form
         if(incomplete!=null){
             HideDirectory();
             search.Clear();SelectEntity(incomplete);Rebuild();
-            EditIdentity(true);(string.IsNullOrWhiteSpace(incomplete.Name)?legal:vat).Focus();
-            throw new InvalidDataException("შეავსეთ დასახელება და ს/კ • "+incomplete.Name);
+            EditIdentity(true);(string.IsNullOrWhiteSpace(incomplete.TaxId)?vat:legal).Focus();
+            throw new InvalidDataException(L.EnterANameAndVATID+incomplete.Name);
         }
         var duplicate=db.Clients.Records.GroupBy(c=>c.TaxId?.Trim(),StringComparer.OrdinalIgnoreCase).FirstOrDefault(g=>g.Count()>1);
         if(duplicate!=null){
             HideDirectory();
             var row=duplicate.FirstOrDefault(c=>c.Id==id)??duplicate.Last();
             search.Clear();SelectEntity(row);Rebuild();EditIdentity(true);vat.Focus();vat.SelectAll();
-            throw new InvalidDataException("ს/კ მეორდება • "+string.Join(", ",duplicate.Select(c=>c.Name)));
+            throw new InvalidDataException(L.DuplicateVATID+string.Join(", ",duplicate.Select(c=>c.Name)));
         }
         var source=Path.Combine(folder,"Clients.xml");
         if(File.Exists(source)){var backup=Path.Combine(folder,".clients-backup");Directory.CreateDirectory(backup);File.Copy(source,Path.Combine(backup,"Clients.xml"),true);var cat=Path.Combine(folder,DirectoryStore.CategoryFile);if(File.Exists(cat))File.Copy(cat,Path.Combine(backup,DirectoryStore.CategoryFile),true);}
@@ -215,6 +221,12 @@ internal sealed partial class DirectoryForm : Form
         if(browser.Visible)browser.Bind(db,id,false);
     }
     protected override bool ProcessCmdKey(ref Message msg,Keys key){
+        if(key==(Keys.Alt|Keys.G)&&current!=null&&!browser.Visible){Run(FindInRegistry);return true;}
+        if(key==(Keys.Alt|Keys.L)){language.Open();return true;}
+        if(key==(Keys.Alt|Keys.R)&&rs.Visible&&rs.Enabled){
+            if(FinishField(true)){rs.Focus();rs.PerformClick();}
+            return true;
+        }
         if(key==Keys.F8){Run(DisplayDirectory);return true;}
         if(key==Keys.F11){Run(()=>DisplayCard());return true;}
         if(browser.Visible){
@@ -247,7 +259,7 @@ internal sealed partial class DirectoryForm : Form
         if(key==Keys.F6){
             if(!FinishField(true))return true;
             if(tree.ContainsFocus||search.ContainsFocus||mode.ContainsFocus||level.ContainsFocus){
-                if(editor.Visible){if(identityEditor.Visible)legal.Focus();else tabs.Focus();}
+                if(editor.Visible){if(identityEditor.Visible)vat.Focus();else tabs.Focus();}
                 else if(overview.Visible)members.Focus();
                 else start.Focus();
             }else tree.Focus();

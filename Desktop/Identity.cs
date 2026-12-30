@@ -3,7 +3,7 @@ using GLGOffice.Clients;
 internal sealed partial class DirectoryForm
 {
     readonly Panel identityEditor=new(){Height=166,Dock=DockStyle.Top,BackColor=Office.Wash,Padding=new Padding(1,1,1,4)};
-    readonly Button editIdentity=Office.Button("შეცვლა","pencil",116);
+    readonly Button editIdentity=Office.Button(L.Edit,"pencil",116);
     readonly IdentityStrip identity=new();
     Label recordTitle=null!;
     readonly RecordState recordState=new();
@@ -24,7 +24,7 @@ internal sealed partial class DirectoryForm
             menu.Items.Add(tag);
         }
         if(menu.Items.Count>0)menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("ახალი კატეგორია…",Art.Icon("add"),(_,_)=>Run(()=>EditCategory(null)));
+        menu.Items.Add(L.NewCategory,Art.Icon("add"),(_,_)=>Run(()=>EditCategory(null)));
         menu.Closed+=(_,_)=>{
             categoryMenu=null;
             BeginInvoke(new Action(menu.Dispose));
@@ -38,22 +38,29 @@ internal sealed partial class DirectoryForm
         if(recordTitle==null)return;
         recordTitle.Text=current switch{
             null=>"",
-            { Name.Length:0 }=>"ახალი კლიენტი",
+            { Name.Length:0 }=>L.NewClient,
 
             _=>current.Name
         };
         if(current==null)return;
-        if(drafts.Contains(current.Id))recordState.Display("ახალი",Luna.Blue);
-        else if(current.Archived)recordState.Display("არქივი",Luna.Slate);
-        else if(pendingClients.Contains(current.Id))recordState.Display("შეცვლილი",Luna.Amber);
-        else recordState.Display("აქტიური",Luna.Green);
+        string key=EntityIcons.For(current);
+        if(!Equals(entityIcon.Tag,key)){
+            entityIcon.Tag=key;
+            entityIcon.Image?.Dispose();
+            entityIcon.Image=Art.Icon(key);
+        }
+        if(drafts.Contains(current.Id))recordState.Display(L.New,Luna.Blue);
+        else if(current.Archived)recordState.Display(L.Archived,Luna.Slate);
+        else if(pendingClients.Contains(current.Id))recordState.Display(L.Modified,Luna.Amber);
+        else recordState.Display(L.Active,Luna.Green);
     }
 
     void EditIdentity(bool editing,bool focus=true)
     {
+        if(!editing)StopLookup();
         identityEditor.Visible=editing;
         identity.Visible=!editing;
-        editIdentity.Text=editing?"დასრულება":"შეცვლა";
+        editIdentity.Text=editing?L.Done:L.Edit;
         editIdentity.AccessibleName=editIdentity.Text+" (F2)";
         if(!Equals(editIdentity.Tag,editing)){
             editIdentity.Tag=editing;
@@ -62,7 +69,7 @@ internal sealed partial class DirectoryForm
         }
         if(current!=null&&!editing)identity.Bind(current,db);
         if(focus){
-            if(editing){legal.Focus();legal.SelectAll();}
+            if(editing){vat.Focus();vat.SelectAll();}
             else{tabs.Focus();Rebuild();}
         }
     }
@@ -75,7 +82,7 @@ internal sealed class IdentityStrip : Panel
     readonly FlowLayoutPanel tags=new(){
         Dock=DockStyle.Fill,WrapContents=false,AutoScroll=false,Margin=Padding.Empty
     };
-    readonly RaisedButton more=new(){AccessibleName="ყველა კატეგორია",Font=Office.Toolbar,Margin=new Padding(2,2,3,0)};
+    readonly RaisedButton more=new(){AccessibleName=L.AllCategories,Font=Office.Toolbar,Margin=new Padding(2,2,3,0)};
     internal int OverflowCount {get;private set;}
     internal event Action<Client>? ParentRequested;
     internal event Action<Control>? CategoriesRequested;
@@ -90,12 +97,12 @@ internal sealed class IdentityStrip : Panel
         foreach(int percent in new[]{25,35,40})body.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,percent));
         foreach(int h in new[]{20,26})body.RowStyles.Add(new RowStyle(SizeType.Absolute,h));
         body.RowStyles.Add(new RowStyle(SizeType.Percent,100));
-        string[] titles=["ს/კ","ბრენდი","გადასახადის გადამხდელი"];
+        string[] titles=[L.VATID,L.Brand,L.Taxpayer];
         RaisedButton[] values=[TaxId,Trader,Payer];
         for(int i=0;i<3;i++){
             var label=new Label{Text=titles[i],Font=Office.Toolbar,ForeColor=Office.Subtle,AutoEllipsis=true,
                 TextAlign=ContentAlignment.BottomLeft,Dock=DockStyle.Fill,Margin=Padding.Empty};
-            values[i].AccessibleDescription=titles[i]+" • შეცვლა";
+            values[i].AccessibleDescription=titles[i]+L.EditSuffix;
             body.Controls.Add(label,i,0);body.Controls.Add(values[i],i,1);
         }
         body.Controls.Add(tags,0,2);body.SetColumnSpan(tags,3);
@@ -120,7 +127,7 @@ internal sealed class IdentityStrip : Panel
         }
         more.Visible=OverflowCount>0;
         more.Text="+"+OverflowCount;
-        more.AccessibleName="სხვა კატეგორიები  "+OverflowCount;
+        more.AccessibleName=L.MoreCategories+OverflowCount;
         if(link!=null){
             link.AutoEllipsis=true;
             link.Width=Math.Max(1,linkWidth-link.Margin.Horizontal);
@@ -129,8 +136,11 @@ internal sealed class IdentityStrip : Panel
     internal void Bind(Client c,DirectoryStore db)
     {
         TaxId.Text=c.TaxId??"—";Trader.Text=c.TradeName??"—";
-        Payer.Text=c.IsTaxPayer switch{true=>"დიახ",false=>"არა",_=>"უცნობია"};
+        Payer.Text=c.IsTaxPayer switch{true=>L.Yes,false=>L.No,_=>L.Unknown};
         Payer.ShowDot=true;
+        Payer.Dock=DockStyle.None;
+        Payer.Anchor=AnchorStyles.Left;
+        Payer.Size=new Size(TextRenderer.MeasureText(Payer.Text,Payer.Font).Width+LogicalToDeviceUnits(31),LogicalToDeviceUnits(24));
         Payer.Tint=c.IsTaxPayer switch{true=>Luna.Green,false=>Luna.Red,_=>Luna.Slate};
         Payer.Invalidate();
         foreach(var button in new[]{TaxId,Trader,Payer})button.AccessibleName=button.AccessibleDescription+"  "+button.Text;
@@ -144,7 +154,7 @@ internal sealed class IdentityStrip : Panel
             void TagButton(string text,Color? color,Image image){
                 int width=Math.Min(LogicalToDeviceUnits(218),TextRenderer.MeasureText(text,Office.Toolbar).Width+LogicalToDeviceUnits(37));
                 var tag=new RaisedButton{Text=text,Tint=color,Image=image,Width=width,Height=LogicalToDeviceUnits(24),
-                    Font=Office.Toolbar,AccessibleName="კატეგორიები • "+text,Margin=new Padding(2,2,3,0),
+                    Font=Office.Toolbar,AccessibleName=L.CategoriesPrefix+text,Margin=new Padding(2,2,3,0),
                     TextImageRelation=TextImageRelation.ImageBeforeText};
                 tag.Click+=(_,_)=>CategoriesRequested?.Invoke(tag);
                 tags.Controls.Add(tag);
@@ -153,45 +163,17 @@ internal sealed class IdentityStrip : Panel
                 var color=Art.ColorOf(category);
                 TagButton(category.Label,color,TagArt.Paint(color));
             }
-            if(tags.Controls.Count==0)TagButton("კატეგორიის არჩევა",null,Art.Icon("tag_red"));
+            if(tags.Controls.Count==0)TagButton(L.ChooseCategory,null,Art.Icon("tag_red"));
             more.Size=new Size(LogicalToDeviceUnits(56),LogicalToDeviceUnits(24));
             tags.Controls.Add(more);
             if(c.ParentId is Guid id && db.Clients.Records.Find(x=>x.Id==id) is Client parent){
-                var link=new LinkLabel{Text="მშობელი  ·  "+parent.Name,UseMnemonic=false,Height=LogicalToDeviceUnits(21),
+                var link=new LinkLabel{Text=L.ParentPrefix+parent.Name,UseMnemonic=false,Height=LogicalToDeviceUnits(21),
                     LinkColor=Office.Contrast?SystemColors.HotTrack:Color.FromArgb(24,82,145),
-                    LinkBehavior=LinkBehavior.AlwaysUnderline,Margin=new Padding(6,5,5,0),AccessibleName="მშობელი  "+parent.Name};
+                    LinkBehavior=LinkBehavior.AlwaysUnderline,Margin=new Padding(6,5,5,0),AccessibleName=L.ParentAccessible+parent.Name};
                 link.LinkClicked+=(_,_)=>ParentRequested?.Invoke(parent);
                 tags.Controls.Add(link);
             }
         }finally{tags.ResumeLayout();}
         FitTags();
-    }
-}
-
-// A textual status has the same meaning without the colored lamp.
-internal sealed class RecordState : Label
-{
-    Color lamp;
-    internal RecordState(){
-        TextAlign=ContentAlignment.MiddleCenter;Font=Office.Toolbar;UseMnemonic=false;
-        Width=100;Dock=DockStyle.Right;AccessibleRole=AccessibleRole.StaticText;
-        BackColor=Office.Paper;ForeColor=Office.Ink;
-    }
-    internal void Display(string text,Color color){
-        if(lamp==color&&Text==text)return;
-        lamp=color;Text=AccessibleName=text;
-        Width=TextRenderer.MeasureText(text,Font).Width+LogicalToDeviceUnits(34);
-        Invalidate();
-    }
-    protected override void OnPaint(PaintEventArgs e){
-        if(Office.Contrast){base.OnPaint(e);return;}
-        var g=e.Graphics;
-        var r=ClientRectangle;
-        Luna.Shine(g,r,Color.White,Luna.Mix(Color.White,lamp,12),Luna.Mix(Color.White,lamp,25),Luna.Mix(Color.White,lamp,8));
-        Luna.Rim(g,r,Luna.Mix(lamp,Color.Black,24));
-        int size=LogicalToDeviceUnits(10);
-        Luna.Dot(g,new Rectangle(LogicalToDeviceUnits(8),(Height-size)/2,size,size),lamp);
-        r.X+=LogicalToDeviceUnits(20);r.Width-=LogicalToDeviceUnits(24);
-        TextRenderer.DrawText(g,Text,Font,r,Office.Ink,TextFormatFlags.VerticalCenter|TextFormatFlags.HorizontalCenter|TextFormatFlags.SingleLine);
     }
 }

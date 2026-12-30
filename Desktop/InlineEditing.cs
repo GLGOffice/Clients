@@ -16,7 +16,7 @@ internal sealed class FieldEditor : Panel
         BorderStyle=BorderStyle.FixedSingle;
         BackColor=Office.Contrast?SystemColors.Window:Color.FromArgb(255,224,138);
         problem.ForeColor=Office.Contrast?SystemColors.WindowText:Color.DarkRed;
-        apply.AccessibleName="გამოყენება (Enter)";cancel.AccessibleName="გაუქმება (Esc)";
+        apply.AccessibleName=L.ApplyEnter;cancel.AccessibleName=L.CancelEsc;
         apply.Dock=cancel.Dock=DockStyle.Right;
         apply.TabStop=cancel.TabStop=false;
         apply.CausesValidation=cancel.CausesValidation=false;
@@ -37,7 +37,7 @@ internal sealed class FieldEditor : Panel
         problem.Visible=error!="";
         Height=Input.PreferredHeight+Padding.Vertical+2+(error==""?0:problem.Height);
         if(Parent!=null && Bottom>Parent.ClientSize.Height)Top=Math.Max(0,Parent.ClientSize.Height-Height);
-        Input.AccessibleDescription=error==""?"Enter • გამოყენება   Esc • გაუქმება":error;
+        Input.AccessibleDescription=error==""?L.EnterApplyEscCancel:error;
         if(error!="")problem.AccessibilityObject.RaiseLiveRegionChanged();
     }
     internal void Start(InlineField field,Rectangle rect)
@@ -86,7 +86,7 @@ internal sealed partial class DirectoryForm
         inline.Input.TextChanged+=(_,_)=>{
             if(editingField==null)return;
             saveButton.Enabled=true;
-            status.Text=editingField.Title+"    •    Enter  გამოყენება       Esc  გაუქმება";
+            status.Text=editingField.Title+L.EnterApplyEscCancelLabel;
         };
         recordTitle.Cursor=Cursors.IBeam;
         recordTitle.Click+=(_,_)=>{if(current!=null&&!identityEditor.Visible)StartField(recordTitle,InlineField.Name(current));};
@@ -95,7 +95,7 @@ internal sealed partial class DirectoryForm
         identity.Payer.Click+=(_,_)=>{
             if(current is not {} client||!FinishField(true))return;
             var menu=new ContextMenuStrip{Font=Office.Body,Renderer=Office.Renderer};
-            foreach(var (value,label) in new (bool?,string)[]{(true,"დიახ"),(false,"არა"),(null,"უცნობია")}){
+            foreach(var (value,label) in new (bool?,string)[]{(true,L.Yes),(false,L.No),(null,L.Unknown)}){
                 var item=new ToolStripMenuItem(label){Checked=client.IsTaxPayer==value};
                 item.Click+=(_,_)=>{
                     if(current!=client||client.IsTaxPayer==value)return;
@@ -182,7 +182,7 @@ internal sealed partial class DirectoryForm
         editingOrigin=origin;editingClient=current;editingField=field;editingTarget=target;
         var bounds=editor.RectangleToClient(origin.RectangleToScreen(cell??origin.ClientRectangle));
         inline.Start(field,bounds);
-        status.Text=field.Title+"    •    Enter  გამოყენება       Esc  გაუქმება";
+        status.Text=field.Title+L.EnterApplyEscCancelLabel;
         saveButton.Enabled=true;
     }
 
@@ -198,7 +198,7 @@ internal sealed partial class DirectoryForm
             catch(InvalidDataException ex){
                 inline.Message(ex.Message);
                 if(restore)inline.Input.Focus();
-                status.Text=ex.Message+"    •    Esc  გაუქმება";
+                status.Text=ex.Message+L.EscCancel;
                 return false;
             }
         }

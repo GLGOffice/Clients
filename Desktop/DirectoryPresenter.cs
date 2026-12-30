@@ -8,7 +8,7 @@ internal sealed record DirectoryRow(Client Client,Category[] Categories,string P
 {
     internal string City=>Address?.City??Client.City??"";
     internal string Number=>Phone==null?"":DirectoryForm.PhoneText(Phone.Value);
-    internal string[] Cells=>[string.IsNullOrWhiteSpace(Client.Name)?"ახალი კლიენტი":Client.Name,Client.TaxId??"",
+    internal string[] Cells=>[string.IsNullOrWhiteSpace(Client.Name)?L.NewClient:Client.Name,Client.TaxId??"",
         City,Number,Email?.Value??""];
 }
 internal sealed record DirectoryScope(string Key,string Label,string Icon,int Count,Category? Tag=null);
@@ -20,8 +20,8 @@ internal sealed class DirectoryPresenter
     readonly List<DirectoryRow> rows=[];
     readonly Dictionary<string,HashSet<Guid>> membership=new(StringComparer.OrdinalIgnoreCase);
     internal readonly List<DirectoryScope> Groups=[];
-    internal static readonly string[] Headings=["კლიენტი","ს/კ","ქალაქი","ტელეფონი","ელფოსტა"];
-    internal static readonly string[] Fields=["ყველა ველი","სახელი / ბრენდი","ს/კ","ტელეფონი","ელფოსტა","მისამართი","პირი","კატეგორია","მონაცემები"];
+    internal static string[] Headings => [L.Client,L.VATID,L.City,L.Phone,L.Email];
+    internal static string[] Fields => [L.AllFields,L.NameBrand,L.VATID,L.Phone,L.Email,L.Address,L.Person,L.Category,L.Metadata];
     internal static string Initial(string name)
     {
         name=name.TrimStart();
@@ -59,16 +59,16 @@ internal sealed class DirectoryPresenter
         }
         void Group(string key,string label,string icon,Category? tag=null)=>
             Groups.Add(new(key,label,icon,membership.GetValueOrDefault(key)?.Count??0,tag));
-        Group("all","ყველა კლიენტი","group");
-        Group("active","აქტიური","accept");
-        Group("archive","არქივი","book_open");
-        Group("root","მთავარი კლიენტები","building");
-        Group("branch","ქვეკლიენტები","user");
-        Group("missing","უკონტაქტო","bullet_error");
-        Group("tagged","კატეგორიები","tag_red");
-        Group("located","ქალაქები","map");
+        Group("all",L.AllClients,"group");
+        Group("active",L.Active,"accept");
+        Group("archive",L.Archived,"box");
+        Group("root",L.RootClients,"building");
+        Group("branch",L.Subclients,"user");
+        Group("missing",L.NoContacts,"bullet_error");
+        Group("tagged",L.Categories,"tag_red");
+        Group("located",L.Cities,"map");
         foreach(var tag in tags.Values.OrderBy(t=>t.Label,Georgian))Group("tag/"+tag.Id,tag.Label,"tag_red",tag);
-        Group("untagged","კატეგორიის გარეშე","tag");
+        Group("untagged",L.Uncategorized,"tag");
         foreach(var city in places)Group("city/"+city,city,"map");
     }
 
@@ -101,7 +101,7 @@ internal sealed class DirectoryPresenter
     }
 
     // Show the actual match even when it is a non-primary contact.
-    static DirectoryRow? Match(DirectoryRow row,FindField field,string term,string digits)
+    internal static DirectoryRow? Match(DirectoryRow row,FindField field,string term,string digits)
     {
         var c=row.Client;
         bool Has(string? value)=>value?.Contains(term,StringComparison.OrdinalIgnoreCase)==true;
@@ -109,24 +109,24 @@ internal sealed class DirectoryPresenter
         if(Look(FindField.Name)&&(Has(c.Name)||Has(c.TradeName)))return row;
         if(Look(FindField.TaxId)&&Has(c.TaxId))return row with{MatchedField=FindField.TaxId};
         if(Look(FindField.Phone)&&c.Phones.Find(p=>Has(p.Value)||(digits.Length>0&&p.Value.Contains(digits,StringComparison.Ordinal))) is {} phone)
-            return row with{Phone=phone,MatchedField=FindField.Phone,Match="ტელეფონი · "+phone.Label};
+            return row with{Phone=phone,MatchedField=FindField.Phone,Match=L.PhoneMatch+phone.Label};
         if(Look(FindField.Email)&&c.Emails.Find(p=>Has(p.Value)) is {} email)
-            return row with{Email=email,MatchedField=FindField.Email,Match="ელფოსტა · "+email.Label};
+            return row with{Email=email,MatchedField=FindField.Email,Match=L.EmailMatch+email.Label};
         if(Look(FindField.Address)){
             if(c.Locations.Find(x=>Has(x.Value)||Has(x.City)||Has(x.Street)||Has(x.Region)||Has(x.District)||
                 Has(x.Country)||Has(x.PostalCode)||Has(x.Building)||Has(x.Unit)) is {} address)
-                return row with{Address=address,MatchedField=FindField.Address,Match="მისამართი · "+address.Label};
+                return row with{Address=address,MatchedField=FindField.Address,Match=L.AddressMatch+address.Label};
             if(Has(c.City)||Has(c.Address))return row;
         }
         if(Look(FindField.Person)){
             var person=c.Phones.Concat(c.Emails).Concat(c.Locations).FirstOrDefault(x=>Has(x.Person));
             if(person!=null){
-                string match="პირი · "+person.Person;
+                string match=L.PersonMatch+person.Person;
                 if(person is Location location)return row with{Address=location,MatchedField=FindField.Address,Match=match};
                 return c.Phones.Contains(person)?row with{Phone=person,MatchedField=FindField.Phone,Match=match}:row with{Email=person,MatchedField=FindField.Email,Match=match};
             }
         }
-        if(Look(FindField.Category)&&row.Categories.Any(t=>Has(t.Label)))return row;
+        if(Look(FindField.Category)&&row.Categories.Any(t=>Has(t.Label)))return row with{MatchedField=FindField.Category};
         if(Look(FindField.Metadata)&&c.Metadata.Find(x=>Has(x.Key)||Has(x.Value)) is {} fact)
             return row with{Match=fact.Key+" · "+fact.Value};
         return null;

@@ -14,61 +14,98 @@ internal sealed partial class DirectoryForm
         browser.IsChanged=pendingClients.Contains;
         browser.SelectionChanged+=Info;
         browser.OpenRequested+=()=>Run(()=>DisplayCard());
-        browser.CopyRequested+=value=>Run(()=>{Clipboard.SetText(value);status.Text="კოპირებულია";});
+        browser.CopyRequested+=value=>Run(()=>{Clipboard.SetText(value);status.Text=L.Copied;});
         var menu=new MenuStrip{Renderer=Office.Renderer,Font=Office.Toolbar};
         MainMenuStrip=menu;
-        var file=new ToolStripMenuItem("ფაილი");
-        var client=new ToolStripMenuItem("კლიენტი");
-        var view=new ToolStripMenuItem("ხედი");
+        var file=new ToolStripMenuItem(L.FileMenu);
+        var client=new ToolStripMenuItem(L.Client);
+        var view=new ToolStripMenuItem(L.View);
         menu.Items.AddRange(new ToolStripItem[]{file,client,view});
         void Command(ToolStripMenuItem group,string text,string icon,Keys keys,Action run)=>
             group.DropDownItems.Add(new ToolStripMenuItem(text,Art.Icon(icon),(_,_)=>Run(run)){ShortcutKeys=keys});
-        var help=new ToolStripMenuItem("დახმარება",Art.Icon("book_open")){Alignment=ToolStripItemAlignment.Right};
-        help.DropDownItems.Add(new ToolStripMenuItem("კლავიატურის მალსახმობები",Art.Icon("application_view_list"),
+        var help=new ToolStripMenuItem(L.Help,Art.Icon("help")){Alignment=ToolStripItemAlignment.Right};
+        help.DropDownItems.Add(new ToolStripMenuItem(L.KeyboardShortcuts,Art.Icon("keyboard"),
             (_,_)=>Run(ShowGuide)){ShortcutKeys=Keys.F1});
         menu.Items.Add(help);
+        menu.Items.Add(language);
         void Reload(){if(folder!=null&&ConfirmPendingChanges())LoadFolder(folder);}
         void Child(){if(CommandClient is {} target)Add(target.Id);}
-        Command(file,"გახსნა…","folder",Keys.Control|Keys.O,Open);
-        Command(file,"შენახვა","disk",Keys.Control|Keys.S,Save);
+        Command(file,L.OpenDialog,"folder",Keys.Control|Keys.O,Open);
+        Command(file,L.Save,"disk",Keys.Control|Keys.S,Save);
         file.DropDownItems.Add(new ToolStripSeparator());
-        file.DropDownItems.Add("გასვლა",null,(_,_)=>Close());
-        Command(client,"ახალი კლიენტი","user_add",Keys.Control|Keys.N,()=>Add(null));
-        Command(client,"ახალი ქვეკლიენტი","add",Keys.Control|Keys.Shift|Keys.N,Child);
-        Command(client,"ახალი კატეგორია…","tag",Keys.None,()=>EditCategory(null));
-        Command(view,"ცნობარი","application_view_list",Keys.F8,DisplayDirectory);
-        Command(view,"ბარათი","book_open",Keys.F11,()=>DisplayCard());
+        file.DropDownItems.Add(L.Exit,Art.Icon("door_out"),(_,_)=>Close());
+        Command(client,L.NewClient,"user_add",Keys.Control|Keys.N,()=>Add(null));
+        Command(client,L.NewSubclient,"group_add",Keys.Control|Keys.Shift|Keys.N,Child);
+        Command(client,L.NewCategory,"tag",Keys.None,()=>EditCategory(null));
+        Command(view,L.Directory,"application_view_list",Keys.F8,DisplayDirectory);
+        Command(view,L.Card,"book_open",Keys.F11,()=>DisplayCard());
+        var findEntity=new ToolStripMenuItem(RegistryDialog.Command,Art.Icon("world"),(_,_)=>Run(FindInRegistry)){
+            ShortcutKeyDisplayString="Alt+G",ToolTipText=RegistryDialog.Hint};
+        client.DropDownItems.Add(findEntity);
+        client.DropDownOpening+=(_,_)=>findEntity.Enabled=current!=null&&!browser.Visible;
+        client.DropDownItems.Add(autoNames);
+        client.DropDownItems.Add(IconChoices());
         view.DropDownItems.Add(new ToolStripSeparator());
-        Command(view,"ძებნა","magnifier",Keys.Control|Keys.F,FocusFind);
-        Command(view,"იერარქიაში ჩვენება","group",Keys.Control|Keys.H,Locate);
-        Command(view,"განახლება","arrow_refresh",Keys.F5,Reload);
+        Command(view,L.Find,"magnifier",Keys.Control|Keys.F,FocusFind);
+        Command(view,L.ShowInHierarchy,"group",Keys.Control|Keys.H,Locate);
+        Command(view,L.Refresh,"arrow_refresh",Keys.F5,Reload);
         var bar=Bar();
         bar.GripStyle=ToolStripGripStyle.Hidden;
         bar.Padding=new Padding(6,2,6,2);
-        bar.ImageScalingSize=new Size(32,32);
-        ToolStripButton Large(string title,string icon,string shortcut,Action action){
-            var b=new ToolStripButton(title,Art.Large(icon),(_,_)=>Run(action)){
-                TextImageRelation=TextImageRelation.ImageAboveText,TextAlign=ContentAlignment.BottomCenter,
-                ImageAlign=ContentAlignment.MiddleCenter,AccessibleName=title,Padding=new Padding(5,2,5,1),
-                Margin=new Padding(1,1,1,1),ToolTipText=title+(shortcut==""?"":"  ("+shortcut+")")
-            };
-            bar.Items.Add(b);return b;
+        // One row at every height. Keep all commands reachable as the window narrows.
+        bar.AutoSize=false;
+        bar.Height=34;
+        ToolStripButton ActionButton(string title,string icon,string shortcut,Action action){
+            var b=Tool(bar,title,icon,action);
+            b.Margin=new Padding(1);
+            b.Tag=icon;
+            b.ToolTipText=title+(shortcut==""?"":"  ("+shortcut+")");
+            return b;
         }
-        Large("გახსნა","folder","Ctrl+O",Open);
-        saveButton=Large("შენახვა","disk","Ctrl+S",Save);
+        ActionButton(L.Open,"folder","Ctrl+O",Open);
+        saveButton=ActionButton(L.Save,"disk","Ctrl+S",Save);
         bar.Items.Add(new ToolStripSeparator());
-        Large("ახალი კლიენტი","user_add","Ctrl+N",()=>Add(null));
-        childButton=Large("ქვეკლიენტი","group_add","Ctrl+Shift+N",Child);
-        Large("კატეგორია","tag_red","",()=>EditCategory(null));
+        ActionButton(L.NewClient,"user_add","Ctrl+N",()=>Add(null));
+        childButton=ActionButton(L.Subclient,"group_add","Ctrl+Shift+N",Child);
+        ActionButton(L.Category,"tag_red","",()=>EditCategory(null));
         bar.Items.Add(new ToolStripSeparator());
-        Large("ძებნა","magnifier","Ctrl+F",FocusFind);
-        Large("იერარქია","group","Ctrl+H",Locate);
-        Large("განახლება","arrow_refresh","F5",Reload);
+        ActionButton(L.Find,"magnifier","Ctrl+F",FocusFind);
+        ActionButton(L.Hierarchy,"group","Ctrl+H",Locate);
+        ActionButton(L.Refresh,"arrow_refresh","F5",Reload);
         bar.Items.Add(new ToolStripSeparator());
-        showList=Large("ცნობარი","application_view_detail","F8",DisplayDirectory);
-        showCard=Large("ბარათი","book_open","F11",()=>DisplayCard());
-        discardDraft=Large("ახლის გაუქმება","delete","",CancelDraft);
+        showList=ActionButton(L.Directory,"application_view_detail","F8",DisplayDirectory);
+        showCard=ActionButton(L.Card,"book_open","F11",()=>DisplayCard());
+        discardDraft=ActionButton(L.DiscardDraft,"delete","",CancelDraft);
         discardDraft.Alignment=ToolStripItemAlignment.Right;
+        discardDraft.Overflow=ToolStripItemOverflow.Never;
+        bool fitting=false;
+        void FitToolbar(){
+            if(fitting||IsDisposed||Disposing)return;
+            fitting=true;
+            bar.SuspendLayout();
+            try{
+                int side=LogicalToDeviceUnits(16);
+                bar.ImageScalingSize=new Size(side,side);
+                bar.Height=Math.Max(LogicalToDeviceUnits(34),bar.Font.Height+LogicalToDeviceUnits(14));
+                var commands=bar.Items.OfType<ToolStripButton>().ToArray();
+                foreach(var command in commands){
+                    command.DisplayStyle=ToolStripItemDisplayStyle.ImageAndText;
+                    command.Padding=new Padding(4,1,4,1);
+                }
+                int Used()=>bar.Items.Cast<ToolStripItem>().Where(item=>item.Available)
+                    .Sum(item=>item.GetPreferredSize(Size.Empty).Width+item.Margin.Horizontal);
+                int available=bar.ClientSize.Width-bar.Padding.Horizontal-LogicalToDeviceUnits(12);
+                if(Used()>available)foreach(var button in commands)button.Padding=new Padding(1);
+                foreach(string key in new[]{"arrow_refresh","magnifier","folder","disk","group","tag_red","group_add","book_open"}){
+                    if(Used()<=available)break;
+                    commands.Single(b=>Equals(b.Tag,key)).DisplayStyle=ToolStripItemDisplayStyle.Image;
+                }
+            }finally{bar.ResumeLayout();fitting=false;}
+        }
+        bar.SizeChanged+=(_,_)=>FitToolbar();
+        DpiChanged+=(_,_)=>FitToolbar();
+        discardDraft.AvailableChanged+=(_,_)=>FitToolbar();
+        Shown+=(_,_)=>FitToolbar();
         file.DropDownOpening+=(_,_)=>file.DropDownItems[1].Enabled=dirty||editingField!=null;
         client.DropDownOpening+=(_,_)=>client.DropDownItems[1].Enabled=CommandClient!=null;
         var foot=new StatusStrip{Renderer=Office.Renderer,Font=Office.Toolbar};
@@ -100,32 +137,46 @@ internal sealed partial class DirectoryForm
         Rebuild();tree.Focus();
     }
 
+    readonly ToolStripDropDownButton resultOptions=new(L.Details,Art.Icon("application_view_list")){AccessibleName=L.ShowDetails,Visible=false};
     void BuildExplorer(Control panel)
     {
         panel.Padding=new Padding(6,6,0,5);
         var box=new Panel{Dock=DockStyle.Fill,BorderStyle=BorderStyle.FixedSingle,BackColor=Office.Wash};
         panel.Controls.Add(box);
-        var (heading,_)=Band.Caption("კლიენტები","group");
+        var (heading,headingText)=Office.Caption(L.Clients,"group");
         var find=new Panel{Dock=DockStyle.Top,Height=38,Padding=new Padding(7,7,7,5)};
-        var clear=new RaisedButton{Dock=DockStyle.Right,Width=26,Text="×",AccessibleName="ძებნის გასუფთავება",UseVisualStyleBackColor=true};
+        var clear=new RaisedButton{Dock=DockStyle.Right,Width=26,Text="×",AccessibleName=L.ClearSearch,UseVisualStyleBackColor=true};
         clear.Click+=(_,_)=>{search.Clear();search.Focus();};
         var lens=new PictureBox{Image=Art.Icon("magnifier"),Width=25,Dock=DockStyle.Left,SizeMode=PictureBoxSizeMode.CenterImage};
         search.Dock=DockStyle.Fill;
-        search.PlaceholderText="სახელი, ს/კ, კონტაქტი…";
-        var prompt=new Label{Text="ძებნა",ForeColor=Office.Ink,Dock=DockStyle.Left,Width=51,TextAlign=ContentAlignment.MiddleLeft};
+        search.PlaceholderText=L.NameVATIDContact;
+        var prompt=new Label{Text=L.Find,ForeColor=Office.Ink,Dock=DockStyle.Left,Width=51,TextAlign=ContentAlignment.MiddleLeft};
         find.Controls.AddRange([search,clear,prompt,lens]);
         var groupBar=new Panel{Dock=DockStyle.Top,Height=32,Padding=new Padding(8,2,7,4)};
         mode.Dock=DockStyle.Fill;
-        groupBar.Controls.AddRange([mode,new Label{Text="დაჯგუფება",Dock=DockStyle.Left,TextAlign=ContentAlignment.MiddleLeft,Width=95,ForeColor=Office.Ink}]);
+        groupBar.Controls.AddRange([mode,new Label{Text=L.GroupBy,Dock=DockStyle.Left,TextAlign=ContentAlignment.MiddleLeft,Width=95,ForeColor=Office.Ink}]);
         search.KeyDown+=(_,e)=>{
             if(e.KeyCode==Keys.Escape){search.Clear();e.SuppressKeyPress=true;}
             if(e.KeyCode==Keys.Enter){if(firstMatch!=null){tree.SelectedNode=firstMatch;tree.Focus();}e.SuppressKeyPress=true;}
         };
-        var nav=Bar();nav.GripStyle=ToolStripGripStyle.Hidden;
-        Tool(nav,"გაშლა","arrow_down",()=>tree.ExpandAll());
-        Tool(nav,"აკეცვა","arrow_up",()=>tree.CollapseAll());
-        var options=new ToolStripDropDownButton("დეტალები",Art.Icon("application_view_list")){AccessibleName="დეტალების ჩვენება"};
-        foreach(var name in new[]{"ტელეფონი და ქალაქი","ელფოსტა","მისამართი","თარიღები","კომპაქტური","კატეგორიები"}){
+        // Place tree commands in the caption so navigation never costs a row.
+        var nav=Bar();
+        nav.GripStyle=ToolStripGripStyle.Hidden;
+        nav.Padding=Padding.Empty;
+        nav.AutoSize=false;
+        nav.Dock=DockStyle.Fill;
+        nav.CanOverflow=false;
+        foreach(var tool in new[]{ Tool(nav,L.Expand,"bullet_toggle_plus",tree.ExpandAll),
+            Tool(nav,L.Collapse,"bullet_toggle_minus",tree.CollapseAll) }){
+            tool.DisplayStyle=ToolStripItemDisplayStyle.Image;
+            tool.Margin=new Padding(1,0,1,0);
+        }
+        var slot=new Panel{Dock=DockStyle.Right,Width=54,BackColor=Color.Transparent};
+        slot.Controls.Add(nav);
+        heading.Controls.Add(slot);
+        headingText.BringToFront();
+        var options=resultOptions;
+        foreach(var name in new[]{L.PhoneAndCity,L.Email,L.Address,L.Dates,L.Compact,L.Categories}){
             var kind=(DetailMode)options.DropDownItems.Count;
             var item=new ToolStripMenuItem(name,Art.Icon(new[]{"telephone","email","map","calendar","group","tag_red"}[(int)kind])){
                 Checked=kind==tree.Detail
@@ -137,21 +188,34 @@ internal sealed partial class DirectoryForm
             };
             options.DropDownItems.Add(item);
         }
+        options.DropDownOpening+=(_,_)=>{
+            foreach(ToolStripMenuItem item in options.DropDownItems)
+                item.Checked=options.DropDownItems.IndexOf(item)==(int)tree.Detail;
+        };
         options.Alignment=ToolStripItemAlignment.Right;nav.Items.Add(options);
-        box.Controls.AddRange([tree,contactPane,nav,level,groupBar,find,heading]);
+        void FitTreeTools(){
+            slot.Width=nav.Items.Cast<ToolStripItem>().Where(item=>item.Available)
+                .Sum(item=>item.GetPreferredSize(Size.Empty).Width+item.Margin.Horizontal)+LogicalToDeviceUnits(4);
+        }
+        options.AvailableChanged+=(_,_)=>FitTreeTools();
+        heading.SizeChanged+=(_,_)=>FitTreeTools();
+        FitTreeTools();
+        box.Controls.AddRange([tree,contactPane,level,groupBar,find,heading]);
         SetupPane(box);
         var popup=new ContextMenuStrip();
-        popup.Items.Add("ქვეკლიენტის დამატება",Art.Icon("user_add"),(_,_)=>Run(()=>{if(current!=null)Add(current.Id);}));
-        popup.Items.Add("იერარქიაში ჩვენება",Art.Icon("group"),(_,_)=>Locate());
-        popup.Items.Add("ს/კ-ის კოპირება",Art.Icon("page_copy"),(_,_)=>Run(()=>{if(current?.TaxId is string id)Clipboard.SetText(id);}));
-        var copyPhone=popup.Items.Add("ნომრის კოპირება",Art.Icon("telephone"),(_,_)=>Run(()=>CopyPrimary(current?.Phones)));
-        var copyEmail=popup.Items.Add("ელფოსტის კოპირება",Art.Icon("email"),(_,_)=>Run(()=>CopyPrimary(current?.Emails)));
+        popup.Items.Add(L.AddSubclient,Art.Icon("group_add"),(_,_)=>Run(()=>{if(current!=null)Add(current.Id);}));
+        popup.Items.Add(L.ShowInHierarchy,Art.Icon("group"),(_,_)=>Locate());
+        popup.Items.Add(L.CopyVATID,Art.Icon("page_copy"),(_,_)=>Run(()=>{if(current?.TaxId is string id)Clipboard.SetText(id);}));
+        var copyPhone=popup.Items.Add(L.CopyPhone,Art.Icon("telephone"),(_,_)=>Run(()=>CopyPrimary(current?.Phones)));
+        var copyEmail=popup.Items.Add(L.CopyEmail,Art.Icon("email"),(_,_)=>Run(()=>CopyPrimary(current?.Emails)));
         popup.Opening+=(_,e)=>{
             e.Cancel=tree.SelectedNode is not ClientNode;
             popup.Items[2].Enabled=current?.TaxId!=null;
             copyPhone.Enabled=current?.Phones.Count>0;
             copyEmail.Enabled=current?.Emails.Count>0;
         };
+        popup.Items.Add(new ToolStripSeparator());
+        popup.Items.Add(IconChoices());
         tree.NodeMouseClick+=(_,e)=>{if(e.Button==MouseButtons.Right)tree.SelectedNode=e.Node;};
         tree.ContextMenuStrip=popup;
     }
@@ -161,52 +225,65 @@ internal sealed partial class DirectoryForm
     }
 
     void BuildEditor(){
-        var (caption,text)=Band.Caption("","building");
+        var (caption,text)=Office.Caption("","building");
         recordTitle=text;
+        entityIcon=caption.Controls.OfType<PictureBox>().Single();
         identity.ParentRequested+=Reveal;
         identity.CategoriesRequested+=ChooseTags;
         caption.Controls.AddRange([recordState,new Panel{Dock=DockStyle.Right,Width=6,BackColor=Color.Transparent},editIdentity]);
         editIdentity.Dock=DockStyle.Right;recordTitle.BringToFront();
         editIdentity.Click+=(_,_)=>Run(()=>EditIdentity(!identityEditor.Visible));
-        recordTitle.AccessibleDescription="დასახელების შეცვლა (Alt+F2)";
+        recordTitle.AccessibleDescription=L.EditNameAltF2;
         var top=identityEditor;
-        var header=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=4,RowCount=4};
+        var header=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=3,RowCount=5};
         header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,60));
-        header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,40));
-        for(int i=0;i<4;i++)header.RowStyles.Add(new RowStyle(SizeType.Percent,25));
-        void Field(string caption,Control field,int col,int row,int span=1){
-            header.Controls.Add(new Label{Text=caption,AutoSize=true,Anchor=AnchorStyles.Left},col,row);
-            field.Anchor=AnchorStyles.Left|AnchorStyles.Right;field.Dock=DockStyle.None;
-            header.Controls.Add(field,col+1,row);header.SetColumnSpan(field,span);
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,202));
+        for(int i=0;i<5;i++)header.RowStyles.Add(new RowStyle(SizeType.Percent,20));
+        void Field(string caption,Control field,int row){
+            header.Controls.Add(new Label{Text=caption,AutoSize=true,Anchor=AnchorStyles.Left,ForeColor=Office.Ink},0,row);
+            field.Margin=new Padding(3,1,3,1);field.Dock=DockStyle.None;
+            field.Anchor=AnchorStyles.Left|AnchorStyles.Right;field.TabIndex=row;
+            header.Controls.Add(field,1,row);
+            if(row>1)header.SetColumnSpan(field,2);
+        }
+        void SearchButton(Button button,int row){
+            button.Dock=DockStyle.Fill;button.Margin=new Padding(2,1,3,1);
+            button.TabIndex=5+row;
+            header.Controls.Add(button,2,row);
         }
         Panel WithButton(Control field,Button action){
-            var host=new Panel{Height=28};
-            field.Dock=DockStyle.Fill;
-            host.Controls.AddRange([field,action]);
+            var host=new Panel{Height=29};
+            field.Dock=DockStyle.Fill;field.TabIndex=0;
+            action.Dock=DockStyle.Right;action.TabIndex=1;
+            var input=new Panel{Dock=DockStyle.Fill,Padding=new Padding(0,2,6,0),TabIndex=0};
+            input.Controls.Add(field);
+            host.Controls.AddRange([input,action]);
             return host;
         }
-        Field("სახელი *",legal,0,0,3);
-        Field("ს/კ *",WithButton(vat,rs),0,1);Field("ბრენდი",trade,2,1);
-        Field("მშობელი",WithButton(parent,goParent),0,2,3);
-        rs.Click+=Lookup;
+        Field(L.VATIDLabel,vat,0);
+        SearchButton(rs,0);
+        SearchButton(registryButton,1);
+        Field(L.Name,legal,1);
+        Field(L.Brand,trade,2);
+        Field(L.Parent,WithButton(parent,goParent),3);
+        InstallLookup();
         goParent.Click+=(_,_)=>{
             if(parent.SelectedItem is Client target)Reveal(target);
         };
-        tax.Items.AddRange(["უცნობია","დიახ","არა"]);
+        tax.Items.AddRange([L.Unknown,L.Yes,L.No]);
         tax.Width=88;tax.Dock=DockStyle.None;tax.DropDownWidth=100;
-        var flags=new FlowLayoutPanel{Dock=DockStyle.Fill,Margin=Padding.Empty,WrapContents=false};
-        flags.Controls.AddRange([new Label{Text="გადასახადის გადამხდელი",AutoSize=true,Anchor=AnchorStyles.Left},tax,archived]);
+        var flags=new FlowLayoutPanel{Dock=DockStyle.Fill,Margin=Padding.Empty,WrapContents=false,TabIndex=4};
+        flags.Controls.AddRange([new Label{Text=L.Taxpayer,AutoSize=true,Anchor=AnchorStyles.Left},tax,archived]);
         archived.Anchor=AnchorStyles.Left;
-        header.Controls.Add(flags,0,3);header.SetColumnSpan(flags,4);
+        header.Controls.Add(flags,0,4);header.SetColumnSpan(flags,3);
         title.Controls.Add(header);
-        var cats=new GroupBox{Text="კატეგორიები",Dock=DockStyle.Right,Width=186,Padding=new Padding(5),BackColor=Office.Wash};
-        categories.Columns.Add("კატეგორია",160);
+        var cats=new GroupBox{Text=L.Categories,Dock=DockStyle.Right,Width=186,Padding=new Padding(5),BackColor=Office.Wash};
+        categories.Columns.Add(L.Category,160);
         categories.Resize+=(_,_)=>categories.Columns[0].Width=Math.Max(100,categories.ClientSize.Width-3);
         var actions=Bar();actions.Dock=DockStyle.Bottom;actions.GripStyle=ToolStripGripStyle.Hidden;
-        Tool(actions,"ახალი","add",()=>EditCategory(null));
-        var edit=Tool(actions,"შეცვლა","pencil",()=>{if(categories.SelectedItems.Count>0)EditCategory(categories.SelectedItems[0].Tag as Category);});
+        Tool(actions,L.New,"add",()=>EditCategory(null));
+        var edit=Tool(actions,L.Edit,"pencil",()=>{if(categories.SelectedItems.Count>0)EditCategory(categories.SelectedItems[0].Tag as Category);});
         edit.Enabled=false;
         categories.SelectedIndexChanged+=(_,_)=>edit.Enabled=categories.SelectedItems.Count>0;
         cats.Controls.AddRange([categories,actions]);top.Controls.AddRange([title,cats]);

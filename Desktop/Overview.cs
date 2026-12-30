@@ -3,7 +3,7 @@ using GLGOffice.Clients;
 internal sealed partial class DirectoryForm
 {
     readonly ListView summary=new(){
-        AccessibleName="მიმოხილვა",Dock=DockStyle.Fill,SmallImageList=Art.Icons,FullRowSelect=true,
+        AccessibleName=L.Overview,Dock=DockStyle.Fill,SmallImageList=Art.Icons,FullRowSelect=true,
         View=View.Details,MultiSelect=false,HideSelection=false,ShowItemToolTips=true,
         HeaderStyle=ColumnHeaderStyle.Nonclickable
     };
@@ -15,15 +15,15 @@ internal sealed partial class DirectoryForm
     void BuildSummary()
     {
         Office.Dress(summary);
-        var page=new TabPage("საერთო"){Padding=new Padding(4)};
+        var page=new TabPage(L.OverviewTab){Padding=new Padding(4)};
         tabs.TabPages.Insert(0,page);
-        page.ImageKey="book_open";
+        page.ImageKey="layout_content";
         tabs.SelectedTab=page;
         var tools=Bar();tools.GripStyle=ToolStripGripStyle.Hidden;
-        var create=new ToolStripDropDownButton("დამატება",Art.Icon("add"));
+        var create=new ToolStripDropDownButton(L.Add,Art.Icon("add"));
         tools.Items.Add(create);
         var choices=new FlowLayoutPanel{AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,WrapContents=false};
-        var prompt=new Label{Text="დაამატეთ პირველი კონტაქტი",Font=Office.Bold,ForeColor=Office.Ink,
+        var prompt=new Label{Text=L.AddTheFirstContact,Font=Office.Bold,ForeColor=Office.Ink,
             TextAlign=ContentAlignment.MiddleCenter,Height=30};
         firstContact.Controls.AddRange([prompt,choices]);
         void PlaceChoices(){
@@ -48,19 +48,19 @@ internal sealed partial class DirectoryForm
             }
         }
         create.DropDownItems.Add(new ToolStripSeparator());
-        create.DropDownItems.Add("ქვეკლიენტი",Art.Icon("user_add"),(_,_)=>Run(()=>{
+        create.DropDownItems.Add(L.Subclient,Art.Icon("group_add"),(_,_)=>Run(()=>{
             if(current!=null)Add(current.Id);
         }));
-        editSummary=Tool(tools,"შეცვლა (F2)","pencil",()=>StartRow(summary));
-        editSummary.ToolTipText="ადგილზე შეცვლა (F2)";
-        openSummary=Tool(tools,"გახსნა","folder",OpenSummary);
-        copySummary=Tool(tools,"კოპირება","page_copy",()=>{
+        editSummary=Tool(tools,L.InlineEdit,"pencil",()=>StartRow(summary));
+        editSummary.ToolTipText=L.EditInPlaceF2;
+        openSummary=Tool(tools,L.Open,"folder",OpenSummary);
+        copySummary=Tool(tools,L.Copy,"page_copy",()=>{
             if(summary.SelectedItems.Count==0)return;
             var row=summary.SelectedItems[0];
             string value=row.Tag is ListViewItem original?original.SubItems[1].Text:row.SubItems[2].Text;
             if(value.Length>0)Clipboard.SetText(value);
         });
-        foreach(var name in new[]{"ტიპი","ნიშნული","მნიშვნელობა","პირი / ქალაქი"})summary.Columns.Add(name);
+        foreach(var name in new[]{L.Type,L.Label,L.Value,L.PersonCity})summary.Columns.Add(name);
         summary.Resize+=(_,_)=>{
             int w=Math.Max(490,summary.ClientSize.Width-4);
             summary.Columns[0].Width=w*21/100;
@@ -130,7 +130,7 @@ internal sealed partial class DirectoryForm
                 }
             }
             foreach(var child in db.Clients.Records.Where(x=>x.ParentId==current.Id).OrderBy(x=>x.Name)){
-                AddRow(["ქვეკლიენტი",child.TaxId??"",child.Name,child.Locations.Find(a=>a.IsPrimary)?.City??""],
+                AddRow([L.Subclient,child.TaxId??"",child.Name,child.Locations.Find(a=>a.IsPrimary)?.City??""],
                     child.Archived?"book_open":"user",child);
             }
         }finally{

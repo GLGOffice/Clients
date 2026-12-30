@@ -4,9 +4,23 @@ Finding a phone number and editing an organization have different space requirem
 
 The default client card keeps the hierarchy and inline editing. **F8** switches to the directory. **F11** opens the selected card. Returning to the directory retains the active search, filter and sort. Both views use the same in-memory records. Viewing a secondary email never promotes it to the primary contact.
 
+## Toolbar height and focus
+
+The main commands fit in one toolbar. Moving the globe to the menu bar leaves the frequent editing commands visible in Georgian and English. On narrow windows, less frequent commands retain their icons, shortcuts and accessible names. Windows users can still navigate the menus with the keyboard.
+
+[Microsoft’s ribbon guidelines](https://learn.microsoft.com/en-us/windows/win32/uxguide/cmd-ribbons) weigh command count against lost workspace. A tabbed ribbon would take space away from the document or directory here. Reconsider a ribbon if the app grows several distinct editing modes with their own command sets.
+
+## Pane headers
+
+[Windows XP Explorer](https://flylib.com/books/2/936/1/html/2/images/0321369890/graphics/03fig03.jpg) gives the window title and the task groups different visual weights. [Outlook 2007](https://unconfusing.com/assets/images/tutorial/outlook_email_setup_2007/outlook12.png) uses dark lettering on soft blue pane titles. [Outlook 2010](https://www.computerworld.com/article/1529290/outlook-2010-cheat-sheet.html) uses quieter backgrounds around the reading pane.
+
+Both apps use 32-pixel pane headings at 96 DPI, with 11.25-point bold text, a white top highlight and a thin blue-gray rule. The client preview has a lighter background than the main heading. The gradient runs smoothly behind text. Gold highlights actionable controls and Windows supplies the high contrast colors.
+
+Keep [SuiteControls.cs](SuiteControls.cs) in sync with [Invoices](https://github.com/GLGOffice/Invoices/blob/main/Invoices/GLGOffice.Invoices/Forms/SuiteControls.cs) so each app can build independently. Compare long names, highlighted rows, edit buttons and status text in the minimum-size and full-size captures.
+
 ## Desktop references
 
-The comparisons below use contemporary user guides and screenshots. The [Windows gallery](../Screens.md) shows the resulting WinForms screens.
+The comparisons below use contemporary user guides and screenshots.
 
 | Reference | Interaction worth keeping | How Clients uses it |
 | --- | --- | --- |

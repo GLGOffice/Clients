@@ -5,6 +5,37 @@ using System.Drawing.Imaging;
 
 internal sealed partial class DirectoryForm
 {
+    internal static void VerifyLanguageSwitch()
+    {
+        bool english=L.English;
+        using var first=new DirectoryForm();
+        using var session=Session(first,"");
+        first.Show();
+        first.folder=@"C:\GLGOffice\Demo";
+        first.Add(null);
+        var draft=first.current!;
+        first.legal.Text="სახელი";
+        first.vat.Text="000000040";
+        first.trade.Text="Brand";
+        first.Rebuild();
+        first.language.DropDownItems[english?"ka":"en"]!.PerformClick();
+        Application.DoEvents();
+        if (session.MainForm is not DirectoryForm next || next==first || L.English==english ||
+            next.current!=draft || !next.dirty || !next.drafts.Contains(draft.Id) || !next.identityEditor.Visible ||
+            next.legal.Text!="სახელი" || next.vat.Text!="000000040" || next.trade.Text!="Brand" ||
+            next.saveButton.Text!=(english?"შენახვა":"Save") || next.rs.Text!=Luna.LookupLabel)
+            throw new InvalidOperationException("Language change lost client draft or commands");
+        next.DisplayDirectory();
+        next.browser.Field.SelectedIndex=(int)FindField.Name;
+        next.browser.Search.Text="სახელი";
+        next.language.DropDownItems[english?"en":"ka"]!.PerformClick();
+        Application.DoEvents();
+        if (session.MainForm is not DirectoryForm final || final==next || L.English!=english ||
+            !final.browser.Visible || final.browser.Search.Text!="სახელი" || final.browser.Selected?.Client!=draft ||
+            !final.dirty || final.browser.Results.Columns[0].Text.StartsWith(L.Client)==false)
+            throw new InvalidOperationException("Language change lost directory search");
+    }
+
     // --ui-smoke only. Never open the operator's directory or call RS.ge.
     internal void Verify()
     {
@@ -74,6 +105,12 @@ internal sealed partial class DirectoryForm
         var split=detailSplit;
         void CheckChrome(){
             var bar=showList.Owner!;
+            foreach(var button in bar.Items.OfType<ToolStripButton>().Where(b=>b.Available)){
+                Check(button.Placement==ToolStripItemPlacement.Main&&button.Image!=null&&
+                    !string.IsNullOrWhiteSpace(button.AccessibleName),"Missing command "+button.Text);
+                Check(!bar.Items.Cast<ToolStripItem>().Any(t=>t!=button&&t.Available&&t.Bounds.IntersectsWith(button.Bounds)),
+                    "Command overlap "+button.Text);
+            }
             Check(MainMenuStrip!.Visible&&bar.Visible&&browser.Parent!.Top>=bar.Bottom&&bar.Top>=MainMenuStrip.Bottom,
                 $"Toolbar must be visible above directory. View {browser.Parent!.Bounds}, toolbar {bar.Bounds}, menu {MainMenuStrip.Bounds}");
         }
@@ -113,6 +150,10 @@ internal sealed partial class DirectoryForm
             c.Phones.Add(new Contact{Label="ოფისი",Value=$"+1202555013{i}",IsPrimary=true});
             i++;
         }
+        var testIcon=new Client{TaxId="00000000001"};
+        Check(EntityIcons.For(testIcon)=="user"&&EntityIcons.For(branch)=="house"&&EntityIcons.For(root)=="building","Detect entity icon");
+        EntityIcons.Choose(testIcon,"group");Check(EntityIcons.For(testIcon)=="group","Manual icon");
+        EntityIcons.Choose(testIcon,"");Check(EntityIcons.For(testIcon)=="user"&&testIcon.Metadata.Count==0,"Automatic icon reset");
         var legacy=new Client{Phone="555 12 34 56",City="Test",Address="First"};
         Check(Upgrade(legacy)&&legacy.Phones.Single().Value=="+995555123456"&&!Upgrade(legacy),"Legacy conversion");
         db.Validate();
@@ -133,6 +174,9 @@ internal sealed partial class DirectoryForm
         search.Text="+995 555 12 34";Check(matches==1&&current==root,"Formatted phone");
         search.Clear();Reveal(root);Check(tree.SelectedNode?.Tag==root,"Locate");
         PageShot(0,-1,DetailMode.Contacts,"");
+        var languageKey = new Message();
+        Check(ProcessCmdKey(ref languageKey,Keys.Alt|Keys.L),"Language shortcut");
+        language.CheckAndCapture(this,"Clients");
         DisplayDirectory();Application.DoEvents();
         Check(browser.Visible&&browser.Results.Items.Count==6&&browser.Selected?.Client==root,"Directory keeps current client");
         CheckChrome();
@@ -174,7 +218,8 @@ internal sealed partial class DirectoryForm
         DisplayCard();Check(current==west,"Open an archived branch");
         DisplayDirectory();browser.Bind(db,root.Id,true);
         Size=MinimumSize;Application.DoEvents();CheckChrome();
-        Check(browser.Results.Height>=110,"Directory usable at minimum size "+browser.Results.Height);
+        Check(showCard.Owner!.Height<=LogicalToDeviceUnits(40),"Compact command height "+showCard.Owner.Height);
+        Check(browser.Results.Height>=150,"Directory usable at minimum size "+browser.Results.Height);
         int withPreview=browser.Results.Height;
         browser.TogglePreview();Application.DoEvents();
         Check(browser.Results.Height>withPreview&&browser.Selected?.Client==root,"Collapse and preserve selection");
@@ -212,7 +257,16 @@ internal sealed partial class DirectoryForm
             }
             Check(changed>4,"Tinted tag body");
         }
-        Check(identity.OverflowCount==0&&contactPane.Visible,"Normal tag fit and contact shortcuts");
+        Check(identity.OverflowCount==0&&!contactPane.Visible,"Compact tree hides contact shortcuts");
+        int oneLine=tree.ItemHeight;
+        Check(!tree.Filtering&&oneLine<=LogicalToDeviceUnits(26),"Single-line tree");
+        search.Text="billing@example.org";
+        Check(tree.Filtering&&tree.ItemHeight>oneLine&&current==root&&contactPane.Visible&&
+            contactPane.Displayed[1]==root.Emails[1]&&tree.SelectedNode is ClientNode { Email:"billing@example.org" },"Show matching secondary email during search");
+        Check(resultOptions.Placement==ToolStripItemPlacement.Main,"Search details are reachable");
+        Capture(this,"-MatchedEmail");
+        search.Clear();
+        Check(!tree.Filtering&&tree.ItemHeight==oneLine&&!contactPane.Visible,"Compact rows on reset");
         var extras=Enumerable.Range(1,6).Select(n=>new Category{Id=Guid.NewGuid(),Label="ჯგუფი "+n,Color="130,61,153"}).ToArray();
         db.Categories.Records.AddRange(extras);
         root.CategoryIds.AddRange(extras.Select(x=>x.Id));
@@ -234,7 +288,34 @@ internal sealed partial class DirectoryForm
         tree.Focus();
         var msg=new Message();
         Check(ProcessCmdKey(ref msg,Keys.F2)&&legal.Visible&&categories.Visible,"F2 edits identity");
+        void CheckIdentityLayout()
+        {
+            var controls=new Control[]{legal,vat,rs,registryButton,trade,parent,goParent,tax,archived,categories};
+            foreach(var control in controls){
+                var bounds=identityEditor.RectangleToClient(control.RectangleToScreen(control.ClientRectangle));
+                Check(identityEditor.ClientRectangle.Contains(bounds),"Clipped identity field "+control.AccessibleName);
+                Check(!controls.Any(other=>other!=control&&other.RectangleToScreen(other.ClientRectangle)
+                    .IntersectsWith(control.RectangleToScreen(control.ClientRectangle))),"Overlapping identity controls");
+            }
+            Check(rs.AccessibleName==rs.Text&&rs.Width>=TextRenderer.MeasureText(rs.Text,rs.Font).Width+rs.LogicalToDeviceUnits(26),
+                "RS.ge caption and icon fit");
+            Check(vat.Width>TextRenderer.MeasureText("00000000000",vat.Font).Width,"11-digit identifier");
+        }
+        CheckIdentityLayout();
         Capture(this,"-Edit");
+        var service=lookupName;
+        lookupName=async(_,token)=>{await Task.Delay(Timeout.Infinite,token);return "unused";};
+        vat.Focus();
+        Check(SelectNextControl(vat,true,true,true,false)&&legal.Focused,"Tab from tax ID to legal name");
+        var lookupBounds=rs.Bounds;
+        Check(ProcessCmdKey(ref msg,Keys.Alt|Keys.R)&&rs.Text==Luna.CancelLookupLabel,"Start lookup with keyboard");
+        CheckIdentityLayout();
+        Capture(this,"-LookupCancel");
+        Check(ProcessCmdKey(ref msg,Keys.Alt|Keys.R),"Cancel lookup with keyboard");
+        for(int wait=0;wait<100&&request!=null;wait++){Application.DoEvents();Thread.Sleep(5);}
+        lookupName=service;
+        Check(request==null&&rs.Text==Luna.LookupLabel&&rs.Bounds==lookupBounds&&legal.Text==root.Name,"Cancel preserves name and bounds");
+        Check(SelectNextControl(rs,true,true,true,false)&&registryButton.Focused,"Tab between search buttons");
         Check(ProcessCmdKey(ref msg,Keys.F2)&&identity.Visible&&!legal.Visible&&!dirty,"F2 returns to record");
         Check(!firstContact.Visible&&summary.Visible,"Use the directory overview when there are contacts");
         Check(summary.Items.Count==12,"Contact and child overview");
@@ -268,9 +349,9 @@ internal sealed partial class DirectoryForm
         tabs.SelectedTab=recordTabs[1];
         DialogShot("-InvalidEmail",()=>Change(1,0),form=>{
             var fields=form.Controls.OfType<TableLayoutPanel>().Single().Controls.OfType<TextBox>();
-            fields.Single(f=>f.AccessibleName=="ელფოსტა").Text="office@";
+            fields.Single(f=>f.AccessibleName==L.Email).Text="office@";
             form.AcceptButton!.PerformClick();
-            Check(form.DialogResult==DialogResult.None&&form.Controls.OfType<Label>().Any(l=>l.Text.Contains("ელფოსტა")),"Email validation");
+            Check(form.DialogResult==DialogResult.None&&form.Controls.OfType<Label>().Any(l=>l.Text.Contains(L.Email,StringComparison.OrdinalIgnoreCase)),"Email validation");
         });
         Check(root.Emails[0].Value=="office@example.org","Preserve original email");
         DialogShot("-Category",()=>EditCategory(db.Categories.Records[0]));
@@ -302,7 +383,43 @@ internal sealed partial class DirectoryForm
         identity.TaxId.PerformClick();inline.Input.Text=branch.TaxId;
         Check(!FinishField(true)&&root.TaxId=="000000001","Inline duplicate VAT guard");
         FinishField(false);
-        Add(branch.Id);legal.Text="საბურთალოს ფილიალი";vat.Text="000000007";Rebuild();Capture(this,"-New");
+        Add(branch.Id);
+        Check(vat.Focused&&vat.Top<legal.Top,"VAT ID is first on a new card");
+        lookupDelay.Interval=60;
+        int queries=0;
+        lookupName=(id,token)=>{queries++;return Task.FromResult("Demo "+id);};
+        vat.Text="0000000";vat.Text="000000017";vat.Text="000000007";
+        for(int wait=0;wait<100&&queries==0;wait++){Application.DoEvents();Thread.Sleep(5);}
+        Check(queries==1&&legal.Text=="Demo 000000007","Debounced lookup uses final complete ID");
+        var late=new TaskCompletionSource<string>();
+        lookupName=(_,_)=>late.Task;
+        legal.Clear();vat.Focus();vat.Text="000000018";
+        for(int wait=0;wait<100&&request==null;wait++){Application.DoEvents();Thread.Sleep(5);}
+        Check(request!=null,"Lookup started");
+        legal.Text="Manual";
+        late.SetResult("Late result");Application.DoEvents();
+        Check(legal.Text=="Manual"&&request==null,"Late result cannot replace a manual edit");
+        lookupName=service;lookupDelay.Interval=800;
+        vat.Clear();legal.Text="საბურთალო";
+        DialogShot("-Registry",FindInRegistry,form=>{
+            var dialog=(RegistryDialog)form;
+            dialog.Display(new([new("000000008","საბურთალო მარკეტი","შპს","აქტიური"),
+                new("000000007","საბურთალოს ფილიალი","შპს","აქტიური"),
+                new("000000009","საბურთალო ჯგუფი","სს","ლიკვიდაცია")],1,3,false));
+            var results=dialog.Controls.OfType<Panel>().SelectMany(p=>p.Controls.OfType<ListView>()).Single();
+            results.Items[1].Selected=results.Items[1].Focused=true;
+            results.Focus();Application.DoEvents();
+            Capture(dialog,"-Registry");
+            Check(dialog.Selection?.TaxId=="000000007"&&dialog.UseSelection.Enabled,"Second registry row selected");
+            dialog.UseSelection.PerformClick();
+            Check(dialog.Accepted?.TaxId=="000000007"&&dialog.DialogResult==DialogResult.OK,"Confirm selection");
+        });
+        Check(current?.TaxId=="000000007"&&current.Name=="საბურთალოს ფილიალი"&&current.ParentId==branch.Id,"Selected registry name and identifier "+current);
+        Rebuild();Capture(this,"-New");
+        var draftSize=Size;Size=MinimumSize;Application.DoEvents();
+        CheckChrome();Check(discardDraft.Available,"Missing discard action");
+        Capture(this,"-NewSmall");
+        Size=draftSize;Application.DoEvents();
         Check(!contactPane.Visible,"Empty draft has one set of primary actions");
         Check(current?.ParentId==branch.Id&&dirty&&firstContact.Visible&&!summary.Visible,"Child creation and first contact actions");
         DialogShot("-Unsaved",()=>ConfirmPendingChanges());
@@ -320,6 +437,7 @@ internal sealed partial class DirectoryForm
         Size=MinimumSize;Application.DoEvents();
         EditIdentity(true);Application.DoEvents();
         Check(legal.Visible&&legal.Width>100&&categories.ClientSize.Width>100&&tabs.ClientSize.Height>85,"Minimum usable editor size");
+        CheckIdentityLayout();
         Capture(this,"-Minimum");
         EditIdentity(false);
         lists[0].Focus();lists[0].Items[0].Selected=true;
@@ -328,7 +446,7 @@ internal sealed partial class DirectoryForm
         Check(FinishField(true)&&root.Phones[0].Value=="+995555123457","Inline normalized phone");
         identity.Trader.PerformClick();inline.Input.Text="New brand";
         Check(FinishField(true)&&root.TradeName=="New brand"&&trade.Text==root.TradeName,"Commit and rebind brand");
-        Check(recordState.Text=="შეცვლილი","Change badge");
+        Check(recordState.Text==L.Modified,"Change badge");
         identity.Trader.PerformClick();inline.Input.Text="Still pending";
         tree.Focus();Application.DoEvents();
         Check(root.TradeName=="Still pending"&&!inline.Visible,"Valid focus change commits");
@@ -352,8 +470,10 @@ internal sealed partial class DirectoryForm
             Check(browser.Selected?.Email==root.Emails[1],"Search secondary contact person");
             DisplayCard();
             folder=temp.FullName;
+            EntityIcons.Choose(root,"group");
             Save();
             LoadFolder(temp.FullName);
+            Check(current!=null&&EntityIcons.For(current)=="group","Entity icon saved as V1 metadata");
             Check(!dirty&&current?.Id==root.Id&&current.Phones[1].IsPrimary&&current.Phones[0].Value=="+995555123457"&&current.TradeName=="New brand"&&current.CategoryIds.Count==2,"Save and reopen");
             Size=MinimumSize;Application.DoEvents();
             Check(split.Panel2.Right<=split.ClientSize.Width&&tabs.GetTabRect(tabs.TabCount-1).Right<=tabs.Width,"Minimum editor width");
