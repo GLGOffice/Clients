@@ -81,7 +81,7 @@ internal sealed partial class DirectoryForm
                 try{
                     seen=true;
                     exercise?.Invoke(dialog);
-                    if(dialog.Visible)Capture(dialog,name);
+                    if(dialog.Visible&&dialog.DialogResult==DialogResult.None)Capture(dialog,name);
                 }catch(Exception ex){problem=ex;}
                 finally{if(!dialog.IsDisposed&&dialog.Visible&&dialog.DialogResult==DialogResult.None)dialog.DialogResult=DialogResult.Cancel;}
             }));

@@ -176,6 +176,9 @@ internal sealed class TaxpayerDialog : Form
         var frame = new Panel { Dock = DockStyle.Fill, Padding = new Padding(8,0,8,7), TabIndex = 0 };
         frame.Controls.Add(viewport);
         Controls.AddRange([frame,hint,heading,footer]);
+        // Size the rows before the first modal paint. Shown can be queued
+        // behind a caller's BeginInvoke when entering a nested message loop.
+        Load += (_,_) => FitRows();
         table.SizeChanged += (_,_) => FitRows();
         Shown += (_,_) => {
             FitRows();
@@ -199,7 +202,7 @@ internal sealed class TaxpayerDialog : Form
                 for (int col=0; col<widths.Length; col++) {
                     if (table.GetControlFromPosition(col,row) is not Label cell) continue;
                     int w = Math.Max(1,widths[col]-cell.Padding.Horizontal-LogicalToDeviceUnits(3));
-                    var size = TextRenderer.MeasureText(cell.Text,cell.Font,new Size(w,0),
+                    var size = TextRenderer.MeasureText(cell.Text,cell.Font,new Size(w,int.MaxValue),
                         TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix|TextFormatFlags.TextBoxControl);
                     height = Math.Max(height,size.Height+LogicalToDeviceUnits(8));
                 }
