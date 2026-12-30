@@ -31,9 +31,10 @@ internal sealed class DirectoryPreview : Panel
         string[] icons=["key","telephone","email","house"];
         for(int i=0;i<4;i++){
             info.RowStyles.Add(new RowStyle(SizeType.Percent,25));
-            var label=new Label{Dock=DockStyle.Fill,Padding=new Padding(25,0,0,0),
-                TextAlign=ContentAlignment.MiddleLeft,ForeColor=Office.Subtle,Font=Office.Toolbar,Text=titles[i]};
-            label.Controls.Add(new PictureBox{Image=Art.Icon(icons[i]),Location=new Point(1,3),Size=new Size(16,16),SizeMode=PictureBoxSizeMode.Zoom});
+            var label=new Panel{Dock=DockStyle.Fill,Margin=Padding.Empty};
+            label.Controls.AddRange([new Label{Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleLeft,
+                ForeColor=Office.Subtle,Font=Office.Toolbar,Text=titles[i]},
+                new PictureBox{Image=Art.Icon(icons[i]),Dock=DockStyle.Left,Width=26,SizeMode=PictureBoxSizeMode.CenterImage}]);
             var button=values[i]=new RaisedButton{Dock=DockStyle.Fill,Margin=Padding.Empty,Quiet=true,Image=Art.Icon("page_copy"),
                 TextImageRelation=TextImageRelation.ImageBeforeText,TextAlign=ContentAlignment.MiddleLeft,
                 BackColor=Office.Paper,Font=Office.Bold,AccessibleDescription=titles[i]+L.CopySuffix};

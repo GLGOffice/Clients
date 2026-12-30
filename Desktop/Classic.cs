@@ -41,8 +41,16 @@ internal sealed partial class DirectoryForm
         Command(view,L.Card,"book_open",Keys.F11,()=>DisplayCard());
         var findEntity=new ToolStripMenuItem(RegistryDialog.Command,Art.Icon("world"),(_,_)=>Run(FindInRegistry)){
             ShortcutKeyDisplayString="Alt+G",ToolTipText=RegistryDialog.Hint};
+        var checkRs=new ToolStripMenuItem(L.LookupLabel,lookupIcon,(_,_)=>ActivateLookup()){
+            ShortcutKeyDisplayString="Alt+R"};
+        client.DropDownItems.Add(checkRs);
         client.DropDownItems.Add(findEntity);
-        client.DropDownOpening+=(_,_)=>findEntity.Enabled=current!=null&&!browser.Visible;
+        client.DropDownOpening+=(_,_)=>{
+            findEntity.Enabled=checkRs.Enabled=current!=null&&!browser.Visible;
+            checkRs.Text=rs.Text;
+            checkRs.Image=rs.Image;
+            checkRs.ToolTipText=rs.AccessibleDescription;
+        };
         client.DropDownItems.Add(autoNames);
         client.DropDownItems.Add(IconChoices());
         view.DropDownItems.Add(new ToolStripSeparator());

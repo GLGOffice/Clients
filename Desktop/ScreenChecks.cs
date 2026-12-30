@@ -303,8 +303,8 @@ internal sealed partial class DirectoryForm
         }
         CheckIdentityLayout();
         Capture(this,"-Edit");
-        var service=lookupName;
-        lookupName=async(_,token)=>{await Task.Delay(Timeout.Infinite,token);return "unused";};
+        var service=lookupTaxpayer;
+        lookupTaxpayer=async(_,token)=>{await Task.Delay(Timeout.Infinite,token);throw new InvalidOperationException("Uncancelled request");};
         vat.Focus();
         Check(SelectNextControl(vat,true,true,true,false)&&legal.Focused,"Tab from tax ID to legal name");
         var lookupBounds=rs.Bounds;
@@ -313,7 +313,7 @@ internal sealed partial class DirectoryForm
         Capture(this,"-LookupCancel");
         Check(ProcessCmdKey(ref msg,Keys.Alt|Keys.R),"Cancel lookup with keyboard");
         for(int wait=0;wait<100&&request!=null;wait++){Application.DoEvents();Thread.Sleep(5);}
-        lookupName=service;
+        lookupTaxpayer=service;
         Check(request==null&&rs.Text==Luna.LookupLabel&&rs.Bounds==lookupBounds&&legal.Text==root.Name,"Cancel preserves name and bounds");
         Check(SelectNextControl(rs,true,true,true,false)&&registryButton.Focused,"Tab between search buttons");
         Check(ProcessCmdKey(ref msg,Keys.F2)&&identity.Visible&&!legal.Visible&&!dirty,"F2 returns to record");
@@ -355,8 +355,28 @@ internal sealed partial class DirectoryForm
         });
         Check(root.Emails[0].Value=="office@example.org","Preserve original email");
         DialogShot("-Category",()=>EditCategory(db.Categories.Records[0]));
-        using(var rsPreview=PreviewName(root.TaxId!,root.Name,"შპს დემო • Demo Supply"))
-            DialogShot("-Lookup",()=>rsPreview.ShowDialog(this));
+        var sampleRs=new TaxpayerInfo(root.TaxId!,"შპს დემო მომარაგება","აქტიური","შპს","12/23/2026 12:00:00 AM","კი",
+            "რეგისტრირებული არ არის",null,"დამატებითი სატესტო სტატუსი • გრძელი ჩანაწერი გადადის მეორე ხაზზე","არა");
+        var example=new Client {TaxId=root.TaxId,Name=root.Name,Metadata=[
+            new(){Key="RS.ge.Status",Value="პასიური"},new(){Key="RS.ge.RegisteredSubject",Value="შპს"},
+            new(){Key="RS.ge.Sequestration",Value="შენახული მნიშვნელობა"}]};
+        using(var compare=new TaxpayerDialog(TaxpayerReview.ForClient(example,sampleRs),TaxpayerIcon,Office.AppIcon)){
+            DialogShot("-Lookup",()=>compare.ShowDialog(this),_=>{
+                Check(!compare.Apply.Enabled&&compare.Selected.Length==0,"Opt in to each import");
+                Check(!compare.Choices.ContainsKey(TaxpayerField.Sequestration)&&
+                    !compare.Choices.ContainsKey(TaxpayerField.RegisteredSubject),"Unavailable and matching fields protected");
+                compare.Choices[TaxpayerField.Status].Checked=true;
+                compare.Choices[TaxpayerField.VatPayer].Checked=true;
+                Check(compare.Apply.Enabled&&compare.Selected.Length==2,"Selected RS.ge differences");
+                compare.CheckLayout();
+                Capture(compare,"-Lookup");
+                compare.Size=compare.MinimumSize;
+                Application.DoEvents();compare.CheckLayout();
+                Capture(compare,"-LookupSmall");
+                compare.DialogResult=DialogResult.Cancel;
+            });
+            Check(example.Metadata.Count==3&&example.Metadata[0].Value=="პასიური","Cancel preserves existing values");
+        }
         tabs.SelectedTab=recordTabs[0];
         lists[0].Items[1].Selected=true;
         var actions=recordTabs[0].Controls.OfType<ToolStrip>().Single();
@@ -387,19 +407,28 @@ internal sealed partial class DirectoryForm
         Check(vat.Focused&&vat.Top<legal.Top,"VAT ID is first on a new card");
         lookupDelay.Interval=60;
         int queries=0;
-        lookupName=(id,token)=>{queries++;return Task.FromResult("Demo "+id);};
+        lookupTaxpayer=(id,token)=>{queries++;return Task.FromResult(new TaxpayerInfo(id,"Demo "+id,Status:"აქტიური",VatPayer:"კი"));};
         vat.Text="0000000";vat.Text="000000017";vat.Text="000000007";
         for(int wait=0;wait<100&&queries==0;wait++){Application.DoEvents();Thread.Sleep(5);}
-        Check(queries==1&&legal.Text=="Demo 000000007","Debounced lookup uses final complete ID");
-        var late=new TaskCompletionSource<string>();
-        lookupName=(_,_)=>late.Task;
+        Check(queries==1&&legal.Text=="Demo 000000007"&&current!.Metadata.Count==0,"Debounced lookup uses final complete ID");
+        lookupTaxpayer=(id,token)=>Task.FromResult(sampleRs with{TaxId=id});
+        DialogShot("-LookupApply",()=>rs.PerformClick(),form=>{
+            var compare=(TaxpayerDialog)form;
+            compare.Choices[TaxpayerField.VatPayer].Checked=true;
+            compare.Apply.PerformClick();
+        });
+        Check(current!.Metadata.Single().Key=="RS.ge.VatPayer"&&current.Name==legal.Text&&
+            legal.Text=="Demo 000000007"&&current.IsTaxPayer==null&&lists[3].Items.Count==1,"Import only VAT metadata");
+        current.Metadata.Clear();FillLists();
+        var late=new TaskCompletionSource<TaxpayerInfo>();
+        lookupTaxpayer=(_,_)=>late.Task;
         legal.Clear();vat.Focus();vat.Text="000000018";
         for(int wait=0;wait<100&&request==null;wait++){Application.DoEvents();Thread.Sleep(5);}
         Check(request!=null,"Lookup started");
         legal.Text="Manual";
-        late.SetResult("Late result");Application.DoEvents();
+        late.SetResult(new TaxpayerInfo("000000018","Late result"));Application.DoEvents();
         Check(legal.Text=="Manual"&&request==null,"Late result cannot replace a manual edit");
-        lookupName=service;lookupDelay.Interval=800;
+        lookupTaxpayer=service;lookupDelay.Interval=800;
         vat.Clear();legal.Text="საბურთალო";
         DialogShot("-Registry",FindInRegistry,form=>{
             var dialog=(RegistryDialog)form;

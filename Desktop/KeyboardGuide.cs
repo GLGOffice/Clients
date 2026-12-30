@@ -35,7 +35,7 @@ internal sealed class KeyboardGuide : Form
         Key("application_form_edit","Alt+P",L.ShowOrHideTheDirectoryPreview);
         Key("pencil","F2",L.EditTheSelectedFieldOrClient);
         Key("world","Alt+G",RegistryDialog.Hint);
-        Key("magnifier","Alt+R",L.FindANameOnRSGeOr);
+        Key("magnifier","Alt+R",L.CheckAgainstRsOrCancel);
         Key("application_edit","Alt+F2",L.EditTheClientName);
         Key("accept","Enter",L.ApplyChangesOrOpenARecord);
         Key("cancel","Esc",L.CancelAFieldEditOrClearThe);

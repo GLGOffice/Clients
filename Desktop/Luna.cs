@@ -48,13 +48,15 @@ internal static partial class Luna
                 using var gold=new SolidBrush(Color.FromArgb(248,164,25));
                 g.FillRectangle(gold,r.Left,r.Top,r.Width,px(3));
             }else Chrome(g,r);
+            // The gold top rule is outside the common image and text rectangle.
+            r=Rectangle.FromLTRB(r.Left,r.Top+px(2),r.Right,r.Bottom);
             int left=r.Left+px(3);
             if(Art.Icons.Images.ContainsKey(page.ImageKey)){
                 int side=px(16);
-                Art.Icons.Draw(g,left,r.Top+(r.Height-side)/2,side,side,Art.Icons.Images.IndexOfKey(page.ImageKey));
+                Art.Icons.Draw(g,left,CenterY(r,side),side,side,Art.Icons.Images.IndexOfKey(page.ImageKey));
                 left+=px(17);
             }
-            TextRenderer.DrawText(g,page.Text,tabs.Font,Rectangle.FromLTRB(left,r.Top+1,r.Right+2,r.Bottom),
+            TextRenderer.DrawText(g,page.Text,tabs.Font,Rectangle.FromLTRB(left,r.Top,r.Right+2,r.Bottom),
                 Office.Ink,TextFormatFlags.VerticalCenter|TextFormatFlags.NoPrefix|TextFormatFlags.NoPadding|TextFormatFlags.SingleLine);
             if(active&&tabs.Focused)ControlPaint.DrawFocusRectangle(g,Rectangle.Inflate(r,-3,-3));
         };

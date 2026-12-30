@@ -48,16 +48,43 @@ internal sealed class DirectoryTree : TreeView
     Font? strong;
     readonly ImageList glyphs=new(){ColorDepth=ColorDepth.Depth32Bit,ImageSize=new Size(16,16)};
     readonly Dictionary<Guid,string> tagColors=[];
+    ImageList? searchImages;
+
+    // The native tree centres each image over the entire row. In two-line
+    // results, pad below the entity glyph to centre it on the name instead.
+    // Section headings retain the full row. Inline tags use the original list.
+    void PositionImages(int height)
+    {
+        if(detail==DetailMode.Compact){ImageList=glyphs;return;}
+        int side=LogicalToDeviceUnits(16);
+        var size=new Size(side,Math.Min(256,height));
+        if(searchImages?.ImageSize!=size){
+            var old=searchImages;
+            searchImages=new ImageList{ColorDepth=ColorDepth.Depth32Bit,ImageSize=size};
+            _=searchImages.Handle;
+            foreach(string key in glyphs.Images.Keys.OfType<string>()){
+                using var bitmap=new Bitmap(size.Width,size.Height);
+                int h=EntityIcons.Keys.Contains(key)?size.Height/2:size.Height;
+                using(var g=Graphics.FromImage(bitmap))
+                    glyphs.Draw(g,0,Luna.CenterY(new Rectangle(0,0,side,h),side),side,side,glyphs.Images.IndexOfKey(key));
+                searchImages.Images.Add(key,bitmap);
+            }
+            ImageList=searchImages;
+            old?.Dispose();
+        }else ImageList=searchImages;
+    }
     internal void SetTags(Dictionary<Guid,Category> tags)
     {
         if(tags.Count==tagColors.Count&&tags.All(kv=>tagColors.GetValueOrDefault(kv.Key)==kv.Value.Color))return;
         foreach(var id in tagColors.Keys)glyphs.Images.RemoveByKey(id.ToString());
         tagColors.Clear();
+        if(searchImages!=null){ImageList=glyphs;searchImages.Dispose();searchImages=null;}
         foreach(var (id,tag) in tags){
             using var bitmap=TagArt.Paint(Art.ColorOf(tag));
             glyphs.Images.Add(id.ToString(),bitmap);
             tagColors[id]=tag.Color;
         }
+        if(Filtering)PositionImages(ItemHeight);
     }
     DetailMode selectedDetail;
     internal bool Filtering { get; private set; }
@@ -73,7 +100,9 @@ internal sealed class DirectoryTree : TreeView
         set {
             selectedDetail = value;
             int line=Math.Max(Font.Height,LogicalToDeviceUnits(16));
-            ItemHeight=detail==DetailMode.Compact?line+LogicalToDeviceUnits(4):2*line+LogicalToDeviceUnits(6);
+            int height=detail==DetailMode.Compact?line+LogicalToDeviceUnits(4):2*line+LogicalToDeviceUnits(6);
+            PositionImages(height);
+            ItemHeight=height;
             SelectedNode?.EnsureVisible();
             Invalidate();
         }
@@ -114,7 +143,7 @@ internal sealed class DirectoryTree : TreeView
 
     protected override void Dispose(bool disposing)
     {
-        if(disposing){strong?.Dispose();glyphs.Dispose();}
+        if(disposing){strong?.Dispose();searchImages?.Dispose();glyphs.Dispose();}
         base.Dispose(disposing);
     }
 
@@ -191,10 +220,10 @@ internal sealed class DirectoryTree : TreeView
             Write(row.Text,left,area.Top,nameEnd,half,row.Record.Archived&&!selected?secondary:ink,node.Nodes.Count>0);
             if (showId) Write(row.Record.TaxId,nameEnd+Px(2),area.Top,right,half,idInk,false,true);
             if(detail!=DetailMode.Compact){
-                int y=area.Top+half-Px(1);
+                int y=area.Top+half;
                 void DrawTag(Category tag,int x){
                     int index=glyphs.Images.IndexOfKey(tag.Id.ToString());
-                    if(index>=0)glyphs.Draw(g,x,y+(half-Px(16))/2,Px(16),Px(16),index);
+                    if(index>=0)glyphs.Draw(g,x,Luna.CenterY(new Rectangle(x,y,Px(16),half),Px(16)),Px(16),Px(16),index);
                 }
                 if((detail==DetailMode.Tags||detail==DetailMode.Contacts&&row.Match==FindField.Category) && row.Badges.Length>0){
                     int x=left;

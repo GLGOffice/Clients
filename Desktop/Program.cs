@@ -28,7 +28,7 @@ internal static class Art
         _=list.Handle;
         foreach(string key in Icons.Images.Keys.OfType<string>()){
             using var bitmap=new Bitmap(20,25);
-            using(var g=Graphics.FromImage(bitmap))Icons.Draw(g,2,4,Icons.Images.IndexOfKey(key));
+            using(var g=Graphics.FromImage(bitmap))Icons.Draw(g,2,Luna.CenterY(new Rectangle(Point.Empty,bitmap.Size),Icons.ImageSize.Height),Icons.Images.IndexOfKey(key));
             list.Images.Add(key,bitmap);
         }
         return list;
@@ -223,8 +223,8 @@ internal sealed partial class DirectoryForm : Form
     protected override bool ProcessCmdKey(ref Message msg,Keys key){
         if(key==(Keys.Alt|Keys.G)&&current!=null&&!browser.Visible){Run(FindInRegistry);return true;}
         if(key==(Keys.Alt|Keys.L)){language.Open();return true;}
-        if(key==(Keys.Alt|Keys.R)&&rs.Visible&&rs.Enabled){
-            if(FinishField(true)){rs.Focus();rs.PerformClick();}
+        if(key==(Keys.Alt|Keys.R)&&current!=null&&!browser.Visible){
+            ActivateLookup();
             return true;
         }
         if(key==Keys.F8){Run(DisplayDirectory);return true;}

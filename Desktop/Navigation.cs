@@ -200,6 +200,4 @@ internal sealed partial class DirectoryForm
         category.UpdatedUtc=DateTime.UtcNow;changes=true;SelectEntity(current);Rebuild();
         if(browser.Visible)browser.Bind(db,browser.Selected?.Client.Id,false);
     }
-    DecisionDialog PreviewName(string id,string original,string found)=>new("RS.ge",L.UseTheNameFoundOnRSGe,
-        (L.English ? $"VAT ID   {id}" : $"ს/კ   {id}")+Environment.NewLine+L.CurrentPrefix+original+Environment.NewLine+"RS.ge   "+found,L.Apply,"magnifier");
 }
