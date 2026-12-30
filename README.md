@@ -12,9 +12,18 @@ Use the globe menu or **Alt+L** to switch between **ქართული** and 
 
 **Client → Check against RS.ge** (**Alt+R**) compares the current client with the Revenue Service. Press **Alt+R** again to cancel a pending request. Only the 9- or 11-digit ID is sent to RS.ge.
 
-- Read **Field**, **Current**, **Action** and **Registry** from left to right. The Registry column shows the RS.ge response. Check a green **Add** to fill a blank or a red **Replace** to change a populated field. **Same** and **No data** are read-only. Every action has an icon and label as well as a color.
-- Tab to an action and press **Space** to toggle it, or click the registry value. **Select blanks** selects only empty destinations. **Clear selection** unchecks all rows and leaves the data intact. For longer results, use **Page Up**, **Page Down**, **Home** or **End** to scroll.
-- Missing values and identical values cannot be selected. **Apply selected** asks for confirmation before replacing existing data. Press **Esc** to cancel, or **Ctrl+S** on the card to save applied changes.
+The comparison shows **Field**, **Current**, **Action** and **Registry**. From left to right, each row offers three actions.
+
+| Action | Preview | Effect on confirmation |
+| --- | --- | --- |
+| Keep local | Current value in rose | Keep the client's value. The red icon never deletes anything. |
+| No change | Both sides in blue | Skip the field, including an empty local field. |
+| Use registry | Registry value in green | Fill the blank or replace the local value with the RS.ge value. |
+
+- Matching or empty pairs disable all three actions. A local-only value allows **Keep local**. A registry-only value allows **No change** and **Use registry**.
+- Choosing an action replaces the three buttons with one undo arrow labeled with the choice. Click the arrow to reopen that row. **Tab** skips unavailable actions. **Space** activates the focused button. Use **Page Up**, **Page Down**, **Home** or **End** to scroll.
+- **All fields** replaces pending choices with the requested action wherever it is available. Unavailable rows return to undecided. You can still undo individual rows.
+- **Confirm** applies only pending registry values. You get an additional prompt before replacing existing data. Unchosen fields stay unchanged. **Esc** cancels the review. **Ctrl+S** saves applied changes from the client card.
 - The registered name updates `Name`. The eight other values use optional V1 metadata keys with the prefix `RS.ge.` and the suffixes `RegisteredSubject`, `Status`, `VatPayer`, `StartDate`, `NonResident`, `Mortgage`, `Sequestration` and `AdditionalStatus`. The comparison shows dates in day/month/year order and retains the source text in XML.
 - VAT registration, RS.ge status, the client’s taxpayer setting and the local archive flag are independent. A passive status can coexist with VAT registration. The RS.ge date never changes the date the client was added.
 

@@ -356,7 +356,7 @@ internal sealed partial class DirectoryForm
         Check(root.Emails[0].Value=="office@example.org","Preserve original email");
         DialogShot("-Category",()=>EditCategory(db.Categories.Records[0]));
         var sampleRs=new TaxpayerInfo(root.TaxId!,"შპს დემო მომარაგება","აქტიური","შპს","12/23/2026 12:00:00 AM","კი",
-            "რეგისტრირებული არ არის",null,"დამატებითი სატესტო სტატუსი • გრძელი ჩანაწერი გადადის მეორე ხაზზე","არა");
+            "რეგისტრირებული არ არის",null,"დამატებითი სატესტო სტატუსი • გრძელი ჩანაწერი გადადის მეორე ხაზზე",null);
         var example=new Client {TaxId=root.TaxId,Name=root.Name,Metadata=[
             new(){Key="RS.ge.Status",Value="პასიური"},new(){Key="RS.ge.RegisteredSubject",Value="შპს"},
             new(){Key="RS.ge.Sequestration",Value="შენახული მნიშვნელობა"}]};
@@ -364,27 +364,52 @@ internal sealed partial class DirectoryForm
         using(var compare=new TaxpayerDialog(TaxpayerReview.ForClient(example,sampleRs),TaxpayerIcon,Office.AppIcon,
             text=>{declinedPrompt=text;return false;})){
             DialogShot("-Lookup",()=>compare.ShowDialog(this),_=>{
-                Check(!compare.Apply.Enabled&&compare.Selected.Length==0,"Opt in to each import");
-                Check(!compare.Choices.ContainsKey(TaxpayerField.Sequestration)&&
-                    !compare.Choices.ContainsKey(TaxpayerField.RegisteredSubject),"Unavailable and matching fields protected");
-                Check(!compare.ClearSelection.Enabled&&compare.SelectBlanks.Enabled,"Only select blanks available initially");
-                Check(compare.Choices[TaxpayerField.Status].AccessibleName!.StartsWith(L.English?"Replace":"შეცვლა")&&
-                    compare.Choices[TaxpayerField.VatPayer].AccessibleName!.StartsWith(L.English?"Add":"დამატება"),"Label replacement and addition distinctly");
-                var firstAction=compare.Choices[TaxpayerField.FullName];
-                Check(firstAction.Focus()&&compare.SelectNextControl(firstAction,true,true,true,false)&&
-                    compare.Choices[TaxpayerField.Status].Focused,"Tab skips read-only actions");
+                const TaxpayerChoice local=TaxpayerChoice.Local, skip=TaxpayerChoice.NoChange, remote=TaxpayerChoice.Registry;
+                var name=compare.Actions[TaxpayerField.FullName];
+                var statusRow=compare.Actions[TaxpayerField.Status];
+                var vatRow=compare.Actions[TaxpayerField.VatPayer];
+                var dateRow=compare.Actions[TaxpayerField.StartDate];
+                var localOnly=compare.Actions[TaxpayerField.Sequestration];
+                Check(!compare.Apply.Enabled&&compare.RegistryFields.Length==0,"Choices start empty");
+                Check(compare.Actions.Values.All(a=>a.Commands.Count==3&&a.Commands.Values.All(b=>b.Visible)&&!a.Undo.Visible),
+                    "Show three actions on every row");
+                void Enabled(TaxpayerField field,params TaxpayerChoice[] expected){
+                    var commands=compare.Actions[field].Commands;
+                    Check(commands.Where(e=>e.Value.Enabled).Select(e=>e.Key).SequenceEqual(expected),"Valid actions for "+field);
+                }
+                Enabled(TaxpayerField.FullName,local,skip,remote);
+                Enabled(TaxpayerField.RegisteredSubject);
+                Enabled(TaxpayerField.NonResident);
+                Enabled(TaxpayerField.Sequestration,local);
+                Enabled(TaxpayerField.VatPayer,skip,remote);
+                Check(name.Commands[remote].Focus()&&compare.SelectNextControl(name.Commands[remote],true,true,true,false)&&
+                    statusRow.Commands[local].Focused,"Tab skips matching values");
                 compare.CheckLayout();
                 Capture(compare,"-LookupInitial");
-                compare.Choices[TaxpayerField.Status].Checked=true;
-                compare.SelectBlanks.PerformClick();
-                Check(compare.Selected.Length==5&&compare.Selected.All(k=>example.Metadata.All(f=>f.Key!="RS.ge."+k)&&
-                    k!=TaxpayerField.FullName),"Only the empty destinations are selected");
-                compare.ClearSelection.PerformClick();
-                Check(compare.Selected.Length==0&&!compare.Apply.Enabled&&example.Metadata.Count==3&&example.Name==root.Name,
-                    "Clear only unchecks rows");
-                compare.Choices[TaxpayerField.Status].Checked=true;
-                compare.Choices[TaxpayerField.VatPayer].Checked=true;
-                Check(compare.Apply.Enabled&&compare.Selected.Length==2,"Selected RS.ge differences");
+                statusRow.Commands[local].PerformClick();
+                Check(statusRow.Undo.Focused&&statusRow.Commands.Values.All(b=>!b.Visible)&&compare.Apply.Enabled&&
+                    compare.RegistryFields.Length==0,"Local decision is reversible and makes no writes");
+                statusRow.Undo.PerformClick();
+                Check(statusRow.Commands[local].Focused&&!statusRow.Undo.Visible&&!compare.Apply.Enabled,"Undo restores focus and choices");
+                compare.Bulk[remote].PerformClick();
+                Check(compare.RegistryFields.Length==6&&!localOnly.Undo.Visible&&localOnly.Commands[local].Visible,
+                    "Bulk registry skips absent and matching data");
+                compare.CheckLayout();
+                Capture(compare,"-LookupBulk");
+                compare.Bulk[local].PerformClick();
+                Check(compare.RegistryFields.Length==0&&localOnly.Undo.Visible&&!vatRow.Undo.Visible,
+                    "Keep local for all removes every pending registry write");
+                compare.Bulk[skip].PerformClick();
+                Check(!localOnly.Undo.Visible&&vatRow.Undo.Visible&&compare.RegistryFields.Length==0,"Skip all writes nothing");
+                foreach(var row in compare.Actions.Values.Where(a=>a.Undo.Visible)) row.Undo.PerformClick();
+                Check(!compare.Apply.Enabled,"Undo every choice");
+                name.Commands[local].PerformClick();
+                dateRow.Commands[skip].PerformClick();
+                statusRow.Commands[remote].PerformClick();
+                vatRow.Commands[remote].PerformClick();
+                Check(compare.Apply.Enabled&&compare.RegistryFields.SequenceEqual([TaxpayerField.Status,TaxpayerField.VatPayer])&&
+                    example.Metadata.Count==3&&example.Metadata[0].Value=="პასიური"&&example.Name==root.Name,
+                    "Only registry choices may eventually change a value");
                 compare.CheckLayout();
                 Capture(compare,"-Lookup");
                 compare.Size=compare.MinimumSize;
@@ -393,8 +418,9 @@ internal sealed partial class DirectoryForm
                 compare.Apply.PerformClick();
                 Check(declinedPrompt?.Contains(L.English?"RS.ge status":"სტატუსი RS.ge-ზე")==true&&
                     !declinedPrompt.Contains(L.English?"VAT payer":"დღგ-ის გადამხდელი")&&
-                    compare.DialogResult==DialogResult.None&&compare.Selected.Length==2,
-                    "Declining replacement stays in the review and preserves the selection");
+                    !declinedPrompt.Contains(L.English?"Registered name":"დასახელება")&&
+                    compare.DialogResult==DialogResult.None&&compare.RegistryFields.Length==2,
+                    "Declining replacement keeps decisions pending");
                 compare.DialogResult=DialogResult.Cancel;
             });
             Check(example.Metadata.Count==3&&example.Metadata[0].Value=="პასიური","Cancel preserves existing values");
@@ -436,7 +462,10 @@ internal sealed partial class DirectoryForm
         lookupTaxpayer=(id,token)=>Task.FromResult(sampleRs with{TaxId=id});
         DialogShot("-LookupApply",()=>rs.PerformClick(),form=>{
             var compare=(TaxpayerDialog)form;
-            compare.Choices[TaxpayerField.VatPayer].Checked=true;
+            compare.Actions[TaxpayerField.FullName].Commands[TaxpayerChoice.Local].PerformClick();
+            compare.Actions[TaxpayerField.Status].Commands[TaxpayerChoice.NoChange].PerformClick();
+            compare.Actions[TaxpayerField.VatPayer].Commands[TaxpayerChoice.Registry].PerformClick();
+            Check(current!.Metadata.Count==0,"No writes before confirmation");
             compare.Apply.PerformClick();
         });
         Check(current!.Metadata.Single().Key=="RS.ge.VatPayer"&&current.Name==legal.Text&&
@@ -534,5 +563,59 @@ internal sealed partial class DirectoryForm
             LoadFolder(temp.FullName);
             Check(browser.Results.Items.Count==6&&browser.Selected!=null,"Reopen populated directory");
         }finally{temp.Delete(true);}
+    }
+}
+
+internal sealed partial class TaxpayerDialog
+{
+    internal void CheckLayout(bool compact = false)
+    {
+        if (!compact && table.Height>viewport.ClientSize.Height)
+            throw new InvalidOperationException($"RS.ge default view cuts off the table at {viewport.ClientSize.Height}/{table.Height}");
+        if (compact) {
+            var message = new Message();
+            if (!ProcessCmdKey(ref message,Keys.End) || table.Bottom>viewport.ClientSize.Height ||
+                !ProcessCmdKey(ref message,Keys.Home) || table.Top!=0)
+                throw new InvalidOperationException($"RS.ge keyboard scrolling failed at {table.Bounds} in {viewport.ClientSize}");
+        }
+        if (table.GetColumnWidths().Any(w=>w<=0) || viewport.HorizontalScroll.Visible)
+            throw new InvalidOperationException("RS.ge columns do not fit");
+        foreach (Control cell in table.Controls) {
+            if (cell.Height<cell.Font.Height || !table.ClientRectangle.Contains(cell.Bounds))
+                throw new InvalidOperationException($"RS.ge cell {cell.Text} clipped at {cell.Bounds} in {table.Size}");
+            foreach (var glyph in cell.Controls.OfType<PictureBox>())
+                if (Math.Abs(glyph.Top*2+glyph.Height-cell.Height)>1 || glyph.Right>cell.Padding.Left)
+                    throw new InvalidOperationException("Misaligned RS.ge field icon");
+        }
+        foreach (var actions in Actions.Values) {
+            var visible=actions.Controls.OfType<Button>().Where(b=>b.Visible).ToArray();
+            if (visible.Length!=(actions.Undo.Visible?1:3))
+                throw new InvalidOperationException("Expected three actions or only Undo");
+            CheckButtons(visible);
+        }
+        CheckButtons(Bulk.Values.Cast<Button>().Append(Apply).Append((Button)CancelButton!));
+        void CheckButtons(IEnumerable<Button> controls)
+        {
+            int end=0;
+            foreach(var button in controls) {
+                var bounds=RectangleToClient(button.RectangleToScreen(button.ClientRectangle));
+                var parent=button.Parent!;
+                int text=TextRenderer.MeasureText(button.Text,button.Font,Size.Empty,
+                    TextFormatFlags.NoPadding|TextFormatFlags.NoPrefix|TextFormatFlags.SingleLine).Width;
+                if (button.Image==null || string.IsNullOrWhiteSpace(button.AccessibleName) ||
+                    !parent.ClientRectangle.Contains(button.Bounds) || bounds.Left<end ||
+                    (parent is TaxpayerActions && Math.Abs(button.Top*2+button.Height-parent.ClientSize.Height)>1) ||
+                    text+LogicalToDeviceUnits(button.Text.Length==0?22:27)>button.Width)
+                    throw new InvalidOperationException($"RS.ge action {button.AccessibleName} bounds {bounds} after {end}, text {text}, parent {parent.Size}");
+                end=bounds.Right;
+            }
+        }
+        foreach (var h in new[]{21,22,25,28,33,42}) {
+            var row = new Rectangle(2,7,150,h);
+            var image = Luna.CenterIcon(row,4,16);
+            int text = Luna.CenterY(row,Font.Height);
+            if (!row.Contains(image) || Math.Abs(image.Top*2+image.Height-text*2-Font.Height)>1)
+                throw new InvalidOperationException("Inconsistent text and icon centre");
+        }
     }
 }
