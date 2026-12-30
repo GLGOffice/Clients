@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.0-beta.12
+
+- Place each RS.ge action between the current and registry values. Use compact FatCow table icons and labels for Add, Replace, Same and No data in both languages.
+- Highlight the old and proposed values when selected. Keep every change opt-in, confirm replacements and leave missing registry data untouched.
+- Check action widths, keyboard scrolling and bulk selection in the Windows UI tests.
+
 ## 1.0.0-beta.11
 
 - Compare all nine RS.ge fields in English or Georgian with **Alt+R**. Choose individual changes, select only blank destinations or cancel without modifying the client.

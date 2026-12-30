@@ -367,6 +367,18 @@ internal sealed partial class DirectoryForm
                 Check(!compare.Apply.Enabled&&compare.Selected.Length==0,"Opt in to each import");
                 Check(!compare.Choices.ContainsKey(TaxpayerField.Sequestration)&&
                     !compare.Choices.ContainsKey(TaxpayerField.RegisteredSubject),"Unavailable and matching fields protected");
+                Check(!compare.ClearSelection.Enabled&&compare.SelectBlanks.Enabled,"Only select blanks available initially");
+                Check(compare.Choices[TaxpayerField.Status].Text==(L.English?"Replace":"შეცვლა")&&
+                    compare.Choices[TaxpayerField.VatPayer].Text==(L.English?"Add":"დამატება"),"Label replacement and addition distinctly");
+                compare.CheckLayout();
+                Capture(compare,"-LookupInitial");
+                compare.Choices[TaxpayerField.Status].Checked=true;
+                compare.SelectBlanks.PerformClick();
+                Check(compare.Selected.Length==5&&compare.Selected.All(k=>example.Metadata.All(f=>f.Key!="RS.ge."+k)&&
+                    k!=TaxpayerField.FullName),"Only the empty destinations are selected");
+                compare.ClearSelection.PerformClick();
+                Check(compare.Selected.Length==0&&!compare.Apply.Enabled&&example.Metadata.Count==3&&example.Name==root.Name,
+                    "Clear only unchecks rows");
                 compare.Choices[TaxpayerField.Status].Checked=true;
                 compare.Choices[TaxpayerField.VatPayer].Checked=true;
                 Check(compare.Apply.Enabled&&compare.Selected.Length==2,"Selected RS.ge differences");

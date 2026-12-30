@@ -59,7 +59,10 @@ internal sealed partial class DirectoryForm
     static Image TaxpayerIcon(string key)=>Art.Icon(key switch {
         "Client"=>"building","Register"=>"application_view_detail","Help"=>"help","Bank"=>"book_open",
         "Time"=>"calendar","World"=>"world","Address"=>"house","Locked"=>"key","File"=>"application_view_list",
-        "Find"=>"magnifier","OK"=>"accept","Cancel"=>"cancel","Add"=>"add","Refresh"=>"arrow_refresh",
+        "Find"=>"magnifier","OK"=>"accept","Cancel"=>"cancel",
+        "SelectBlanks"=>"table_select_all","ClearSelection"=>"table_row_delete",
+        "Insert"=>"table_row_insert","Replace"=>"table_replace",
+        "Same"=>"table_relationship","Missing"=>"table_select",
         _=>throw new ArgumentOutOfRangeException(nameof(key))
     });
 

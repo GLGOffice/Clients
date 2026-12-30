@@ -32,7 +32,7 @@ internal sealed class TaxpayerDialog : Form
     internal TaxpayerField[] Selected => choices.Where(p => p.Value.Checked).Select(p => p.Key).ToArray();
     internal readonly Button Apply;
     readonly Func<string,bool> confirmReplacement;
-    readonly Button clear, blanks;
+    internal readonly Button ClearSelection, SelectBlanks;
     readonly ToolTip hints = new();
     readonly List<Image> images = [];
     bool sizing;
@@ -63,7 +63,7 @@ internal sealed class TaxpayerDialog : Form
         MinimizeBox = ShowInTaskbar = false;
         ForeColor = Luna.Ink;
         BackColor = Luna.Wash;
-        ClientSize = new Size(invoice ? 728 : 892, 438);
+        ClientSize = new Size(invoice ? 728 : 932, 438);
         MinimumSize = new Size(invoice ? 552 : 720, 345);
         Image Picture(string key)
         {
@@ -77,8 +77,8 @@ internal sealed class TaxpayerDialog : Form
         heading.Controls.AddRange([PaneHeader.Title($"RS.ge   •   {L.VATID}   {source.Info.TaxId}"), Symbol("Find"), count]);
         var hint = new Label {
             Text = invoice ? T("Name on invoice", "სახელი ინვოისში") + "    " + Display(TaxpayerField.FullName,source.Rows[0].Current)
-                : T("Select the values to import. Missing values leave your client unchanged.",
-                    "მონიშნეთ შესატანი მონაცემები. ცარიელი პასუხი კლიენტის არსებულ მონაცემს არ წაშლის."),
+                : T("Check the values to copy from RS.ge. Only checked rows will change.",
+                    "მონიშნეთ RS.ge-დან გადმოსატანი მონაცემები. შეიცვლება მხოლოდ მონიშნული ველები."),
             AutoEllipsis = true, UseMnemonic = false, Dock = DockStyle.Top, Height = 31, Padding = new Padding(9,0,9,0),
             TextAlign = ContentAlignment.MiddleLeft, ForeColor = Luna.Ink
         };
@@ -89,14 +89,16 @@ internal sealed class TaxpayerDialog : Form
             Font = Luna.Toolbar, Text = title, AccessibleName = title, TabIndex = tab,
             TextImageRelation = TextImageRelation.ImageBeforeText
         };
-        blanks = Action(T("Select blanks", "ცარიელი ველები"), "Add", 166, 0);
-        clear = Action(L.Clear, "Refresh", 138, 1);
-        blanks.Enabled = source.Rows.Any(r => r.CanImport && r.IsEmpty);
-        blanks.Click += (_,_) => {
+        SelectBlanks = Action(T("Select blanks", "ცარიელი ველები"), "SelectBlanks", 158, 0);
+        ClearSelection = Action(T("Clear selection", "არჩევის მოხსნა"), "ClearSelection", 152, 1);
+        hints.SetToolTip(ClearSelection,T("Uncheck all rows. No values will be deleted.",
+            "მოხსენით მონიშვნა ყველა ველს. მონაცემები არ წაიშლება."));
+        SelectBlanks.Enabled = source.Rows.Any(r => r.CanImport && r.IsEmpty);
+        SelectBlanks.Click += (_,_) => {
             foreach (var row in review.Rows)
                 if (choices.TryGetValue(row.Field, out var box)) box.Checked = row.IsEmpty;
         };
-        clear.Click += (_,_) => { foreach (var box in choices.Values) box.Checked = false; };
+        ClearSelection.Click += (_,_) => { foreach (var box in choices.Values) box.Checked = false; };
         Apply = Action(invoice ? T("Use name", "სახელის გამოყენება") : T("Apply selected", "მონიშნულის მიღება"), "OK", 181, 0);
         var close = Action(L.Cancel, "Cancel", 128, 1);
         close.DialogResult = DialogResult.Cancel;
@@ -105,7 +107,7 @@ internal sealed class TaxpayerDialog : Form
         right.Controls.AddRange([Apply,close]);
         var left = new FlowLayoutPanel { Dock = DockStyle.Left, Width = 326, Padding = new Padding(5,8,0,0),
             WrapContents = false, TabIndex = 0, Visible = !invoice };
-        left.Controls.AddRange([blanks,clear]);
+        left.Controls.AddRange([SelectBlanks,ClearSelection]);
         footer.Controls.AddRange([left,right]);
         CancelButton = close;
         Apply.Click += (_,_) => AcceptSelection();
@@ -113,9 +115,11 @@ internal sealed class TaxpayerDialog : Form
         table.SuspendLayout();
         table.ColumnCount = invoice ? 2 : 4;
         table.RowCount = source.Rows.Count+1;
-        if (!invoice) table.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,70));
-        table.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,L.English ? 183 : 212));
-        if (!invoice) table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,44));
+        table.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,L.English ? 178 : 212));
+        if (!invoice) {
+            table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,44));
+            table.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,L.English ? 128 : 142));
+        }
         table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,invoice ? 100 : 56));
         for (int i=0; i<table.RowCount; i++) table.RowStyles.Add(new RowStyle(SizeType.Absolute,32));
         Label Cell(string text, int col, int row, Color background, bool bold=false, bool center=false)
@@ -127,51 +131,83 @@ internal sealed class TaxpayerDialog : Form
             table.Controls.Add(label,col,row);
             return label;
         }
-        int fieldColumn = invoice ? 0 : 1;
-        int incoming = table.ColumnCount-1;
-        if (!invoice) {
-            Cell(T("Use","არჩევა"),0,0,Luna.PanelColor,true,true);
-            Cell(T("Current value","არსებული მონაცემი"),2,0,Luna.PanelColor,true);
+        void AddIcon(Label label, string key, int inset=0)
+        {
+            label.Padding = new Padding(inset+30,0,3,0);
+            var glyph = Symbol(key);
+            glyph.Dock = DockStyle.None;
+            label.Controls.Add(glyph);
+            void Align() {
+                int left = label.LogicalToDeviceUnits(inset);
+                glyph.SetBounds(left,0,Math.Max(0,label.Padding.Left-left),label.ClientSize.Height);
+            }
+            label.Resize += (_,_) => Align();
+            Align();
         }
-        Cell(T("Field","ველი"),fieldColumn,0,Luna.PanelColor,true);
-        Cell("RS.ge",incoming,0,Luna.PanelColor,true);
+        const int field = 0, current = 1, action = 2;
+        int incoming = table.ColumnCount-1;
+        Cell(T("Field","ველი"),field,0,Luna.PanelColor,true);
+        if (!invoice) {
+            Cell(T("Current","არსებული"),current,0,Luna.PanelColor,true);
+            Cell(T("Action","მოქმედება"),action,0,Luna.PanelColor,true,true);
+        }
+        Cell(invoice ? "RS.ge" : T("Registry","რეესტრი"),incoming,0,Luna.PanelColor,true);
         for (int row=1; row<=source.Rows.Count; row++) {
             var entry = source.Rows[row-1];
             var (caption,key) = Field(entry.Field);
             var bg = row%2 == 1 ? Luna.Paper : Luna.Wash;
-            var label = Cell(caption,fieldColumn,row,bg);
-            label.Padding = new Padding(30,0,3,0);
-            // The icon lives in the full height of the cell, including wrapped rows.
-            var glyph = Symbol(key);
-            glyph.Dock = DockStyle.None;
-            glyph.SizeMode = PictureBoxSizeMode.CenterImage;
-            label.Controls.Add(glyph);
-            label.Resize += (_,_) => glyph.SetBounds(0,0,label.Padding.Left,label.ClientSize.Height);
-            glyph.SetBounds(0,0,label.Padding.Left,label.ClientSize.Height);
+            var label = Cell(caption,field,row,bg);
+            AddIcon(label,key);
             var after = Cell(Display(entry.Field,entry.Incoming),incoming,row,bg,entry.Field==TaxpayerField.FullName);
             after.AccessibleName = "RS.ge • " + caption + " • " + after.Text;
             hints.SetToolTip(after,entry.Incoming);
             if (invoice) continue;
-            var before = Cell(Display(entry.Field,entry.Current),2,row,bg);
-            before.AccessibleName = caption + " • " + before.Text;
+            var before = Cell(Display(entry.Field,entry.Current),current,row,bg);
+            before.AccessibleName = T("Current","არსებული") + " • " + caption + " • " + before.Text;
             hints.SetToolTip(before,entry.Current);
             if (!entry.CanImport) {
-                var same = Cell(entry.Incoming == null ? "—" : T("Same","იგივე"),0,row,bg,false,true);
-                same.ForeColor = Luna.Subtle;
-                same.Font = Luna.Toolbar;
+                bool missing = string.IsNullOrWhiteSpace(entry.Incoming);
+                var state = Cell(missing ? T("No data","არ არის") : T("Same","იგივე"),action,row,
+                    Luna.Contrast ? bg : missing ? Color.FromArgb(241,242,244) : Color.FromArgb(228,239,253));
+                state.ForeColor = missing || Luna.Contrast ? Luna.Subtle : Color.FromArgb(32,74,130);
+                state.Font = Luna.Toolbar;
+                AddIcon(state,missing ? "Missing" : "Same",20);
+                state.AccessibleName = caption + " • " + state.Text;
+                var help = missing ? T("RS.ge returned no value. The current value stays unchanged.",
+                    "RS.ge-ზე მონაცემი არ არის. არსებული მნიშვნელობა უცვლელი დარჩება.")
+                    : T("The values match.","მონაცემები ემთხვევა.");
+                state.AccessibleDescription = help;
+                hints.SetToolTip(state,help);
+                hints.SetToolTip(state.Controls[0],help);
                 continue;
             }
-            var select = new CheckBox { Dock = DockStyle.Fill, CheckAlign = ContentAlignment.MiddleCenter,
-                Margin = Padding.Empty, TabIndex = row, BackColor = bg, UseVisualStyleBackColor = false,
-                AccessibleName = caption, AccessibleDescription = before.Text + " → " + after.Text };
-            table.Controls.Add(select,0,row);
-            choices.Add(entry.Field,select);
-            select.CheckedChanged += (_,_) => {
-                var fill = select.Checked && !Luna.Contrast ? Color.FromArgb(255,235,178) : bg;
-                after.BackColor = select.BackColor = fill;
-                UpdateSelection();
+
+            // Each action remains a real checkbox for keyboard and screen reader users.
+            bool add = entry.IsEmpty;
+            string verb = add ? T("Add","დამატება") : T("Replace","შეცვლა");
+            Color ink = add ? Color.FromArgb(19,96,51) : Color.FromArgb(152,39,39);
+            Color tint = add ? Color.FromArgb(201,239,208) : Color.FromArgb(255,216,211);
+            var select = new CheckBox {
+                Text = verb, UseMnemonic = false, Font = Luna.Toolbar, Dock = DockStyle.Fill, AutoSize = false,
+                Image = Picture(add ? "Insert" : "Replace"), ImageAlign = ContentAlignment.MiddleLeft,
+                TextImageRelation = TextImageRelation.ImageBeforeText, TextAlign = ContentAlignment.MiddleLeft,
+                CheckAlign = ContentAlignment.MiddleLeft, Padding = new Padding(8,0,3,0), Margin = Padding.Empty,
+                ForeColor = Luna.Contrast ? Luna.Ink : ink, UseVisualStyleBackColor = false,
+                TabIndex = row, Cursor = Cursors.Hand, AccessibleName = verb + " • " + caption,
+                AccessibleDescription = before.AccessibleName + " → " + after.AccessibleName
             };
-            foreach (Control target in new Control[]{label,glyph,after}) {
+            table.Controls.Add(select,action,row);
+            choices.Add(entry.Field,select);
+            hints.SetToolTip(select,select.AccessibleDescription);
+            void Highlight() {
+                if (Luna.Contrast) { select.BackColor = bg; return; }
+                select.BackColor = select.Checked ? tint : Luna.Mix(Color.White,tint,40);
+                before.BackColor = select.Checked && !add ? Color.FromArgb(255,236,233) : bg;
+                after.BackColor = select.Checked ? Color.FromArgb(222,246,222) : bg;
+            }
+            Highlight();
+            select.CheckedChanged += (_,_) => { Highlight(); UpdateSelection(); };
+            foreach (Control target in new Control[]{label,label.Controls[0],after}) {
                 target.Cursor = Cursors.Hand;
                 target.Click += (_,_) => { select.Focus(); select.Checked = !select.Checked; };
             }
@@ -273,10 +309,14 @@ internal sealed class TaxpayerDialog : Form
         foreach (Control cell in table.Controls) {
             if (cell.Height<cell.Font.Height || !table.ClientRectangle.Contains(cell.Bounds))
                 throw new InvalidOperationException($"RS.ge cell {cell.Text} clipped at {cell.Bounds} in {table.Size}");
-            if (cell is CheckBox check && string.IsNullOrWhiteSpace(check.AccessibleName))
-                throw new InvalidOperationException("Unnamed RS.ge selection");
+            if (cell is CheckBox check) {
+                if (table.GetColumn(check)!=2 || check.Image==null || string.IsNullOrWhiteSpace(check.AccessibleName))
+                    throw new InvalidOperationException("Missing RS.ge action icon, name or column");
+                if (check.GetPreferredSize(Size.Empty).Width>check.Width)
+                    throw new InvalidOperationException($"Clipped RS.ge action {check.Text} in {check.Width}");
+            }
             foreach (var glyph in cell.Controls.OfType<PictureBox>())
-                if (Math.Abs(glyph.Top*2+glyph.Height-cell.Height)>1 || glyph.Width>cell.Padding.Left)
+                if (Math.Abs(glyph.Top*2+glyph.Height-cell.Height)>1 || glyph.Right>cell.Padding.Left)
                     throw new InvalidOperationException("Misaligned RS.ge field icon");
         }
         foreach (var h in new[]{21,22,25,28,33,42}) {
@@ -297,7 +337,7 @@ internal sealed class TaxpayerDialog : Form
         }
         int selected = Selected.Length;
         count.Text = T($"Selected   {selected} / {choices.Count}",$"არჩეულია   {selected} / {choices.Count}");
-        clear.Enabled = Apply.Enabled = selected > 0;
+        ClearSelection.Enabled = Apply.Enabled = selected > 0;
     }
 
     void AcceptSelection()
