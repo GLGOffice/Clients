@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.0-beta.11
+
+- Compare all nine RS.ge fields in English or Georgian with **Alt+R**. Choose individual changes, select only blank destinations or cancel without modifying the client.
+- Confirm replacements and save with **Ctrl+S**. Preserve missing values, manual names and the existing V1 taxpayer and archive settings. Automatic lookup still fills only a blank name.
+- Align toolbars, tabs, tree icons, contact shortcuts and status indicators vertically. Keep the first line of search results aligned with the entity icon.
+
 ## 1.0.0-beta.10
 
 - Switch between ქართული and English with the globe menu or **Alt+L**. Keep the active client, edits and directory filters.

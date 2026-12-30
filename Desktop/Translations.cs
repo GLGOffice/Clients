@@ -33,7 +33,7 @@ internal static class L
     internal static string CancelAFieldEditOrClearThe => English ? "Cancel a field edit or clear the search" : "ველის ცვლილების გაუქმება ან ძებნის გასუფთავება";
     internal static string CancelEsc => English ? "Cancel (Esc)" : "გაუქმება (Esc)";
     internal static string CancelLookupLabel => English ? "Cancel lookup" : "ძიების გაუქმება";
-    internal static string CancelLookupTip => English ? "Cancel the RS.ge name lookup (Alt+R)" : "RS.ge-ზე სახელის ძიების გაუქმება (Alt+R)";
+    internal static string CancelLookupTip => English ? "Cancel the RS.ge lookup (Alt+R)" : "RS.ge-ზე ძიების გაუქმება (Alt+R)";
     internal static string Card => English ? "Card" : "ბარათი";
     internal static string CardF11 => English ? "Card (F11)" : "ბარათი (F11)";
     internal static string Categories => English ? "Categories" : "კატეგორიები";
@@ -76,7 +76,6 @@ internal static class L
     internal static string CopySuffix => English ? " • Copy" : " • კოპირება";
     internal static string CopyVATID => English ? "Copy VAT ID" : "ს/კ-ის კოპირება";
     internal static string Country => English ? "Country" : "ქვეყანა";
-    internal static string CurrentPrefix => English ? "Current   " : "ახლა   ";
     internal static string DateAdded => English ? "Date added" : "დამატების თარიღი";
     internal static string DateModified => English ? "Date modified" : "ცვლილების თარიღი";
     internal static string Dates => English ? "Dates" : "თარიღები";
@@ -120,7 +119,7 @@ internal static class L
     internal static string FilterPrefix => English ? "Filter  •  " : "ფილტრი  •  ";
     internal static string Filters => English ? "Filters" : "ფილტრები";
     internal static string Find => English ? "Find" : "ძებნა";
-    internal static string FindANameOnRSGeOr => English ? "Find a name on RS.ge or cancel a lookup in the editor" : "სახელის ძიება RS.ge-ზე ან ძიების გაუქმება რედაქტორში";
+    internal static string CheckAgainstRsOrCancel => English ? "Check against RS.ge or cancel lookup" : "RS.ge-სთან შედარება ან ძიების გაუქმება";
     internal static string FindAddress => English ? "Find address" : "მისამართის ძებნა";
     internal static string FindByNameOrVATID => English ? "Find by name or VAT ID" : "ძებნა • სახელი ან ს/კ";
     internal static string FindByNameVATIDOrContact => English ? "Find by name, VAT ID or contact" : "ძებნა სახელით, ს/კ-ით ან კონტაქტით";
@@ -148,8 +147,8 @@ internal static class L
     internal static string Location => English ? "Location" : "მდებარეობა";
     internal static string LocationLevel => English ? "Location level" : "მდებარეობის დონე";
     internal static string Longitude => English ? "Longitude" : "გრძედი";
-    internal static string LookupLabel => English ? "Find name on RS.ge" : "სახელის ძიება RS.ge-ზე";
-    internal static string LookupTip => English ? "Send the client's VAT ID to RS.ge. Review the name before applying it (Alt+R)." : "კლიენტის ს/კ-ის გაგზავნა RS.ge-ზე. სახელი შეიცვლება მხოლოდ თქვენი თანხმობით (Alt+R).";
+    internal static string LookupLabel => English ? "Check against RS.ge" : "შედარება RS.ge-სთან";
+    internal static string LookupTip => English ? "Compare nine fields with RS.ge and choose which changes to apply (Alt+R)." : "შეადარეთ ცხრა ველი RS.ge-ს მონაცემებს და აირჩიეთ ცვლილებები (Alt+R).";
     internal static string MapArrowKeysEnter => English ? "Map • Arrow keys, +, −, Enter" : "რუკა • ისრები, +, −, Enter";
     internal static string MapSearch => English ? "Search" : "ძიება";
     internal static string MatchPrefix => English ? "Match • " : "ნაპოვნია • ";
@@ -239,7 +238,6 @@ internal static class L
     internal static string Unspecified => English ? "Unspecified" : "მითითებული არ არის";
     internal static string UsePoint => English ? "Use point" : "წერტილის არჩევა";
     internal static string UseTheAddressFoundOnTheMap => English ? "Use the address found on the map" : "მოძიებული მისამართის გამოყენება";
-    internal static string UseTheNameFoundOnRSGe => English ? "Use the name found on RS.ge?" : "გამოვიყენოთ მოძიებული დასახელება?";
     internal static string VATID => English ? "VAT ID" : "ს/კ";
     internal static string VATIDLabel => English ? "VAT ID *" : "ს/კ *";
     internal static string Value => English ? "Value" : "მნიშვნელობა";
