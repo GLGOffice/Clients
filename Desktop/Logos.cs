@@ -166,7 +166,7 @@ internal sealed class LogoDialog : Form
     {
         apply.Enabled=browse.Enabled&&(Inherit.Checked||Bytes!=null);
         info.Text=Inherit.Checked?inherited:Link.Checked?
-            (L.English?"A portable PNG is saved beside Clients.xml and synced with it.":"PNG შეინახება Clients.xml-ის გვერდით და მასთან ერთად დასინქრონდება."):
+            (L.English?"A portable PNG is saved beside Clients.xml and synced with it.":"PNG შეინახება და დასინქრონდება Clients.xml-თან ერთად."):
             (L.English?"The image travels inside the directory.":"სურათი ინახება კლიენტების ფაილში.");
         if(Bytes!=null&&!Inherit.Checked)info.Text+=$"   •   {Bytes.Length/1024d:0.0} KB";
     }

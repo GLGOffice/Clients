@@ -9,7 +9,7 @@ internal static class L
     internal static string NearbyShort => English ? "Nearby" : "ახლოს";
     internal static string ShowMap => English ? "Show on map" : "რუკაზე ჩვენება";
     internal static string StateRegion => English ? "State / region" : "რეგიონი";
-    internal static string Settlement => English ? "City / village" : "ქალაქი / სოფელი";
+    internal static string Settlement => English ? "City / village" : "ქალაქი/სოფელი";
     internal static string[] PlaceLevels => [Country,StateRegion,Settlement,District,Street,Unspecified];
     internal static string FlatAction => English ? "Flat" : "სია";
     internal static string TreeAction => English ? "Tree" : "ხე";

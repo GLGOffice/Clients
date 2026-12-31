@@ -97,7 +97,7 @@ internal sealed partial class DirectoryForm : Form
         };
         InstallCommands(split);
         mode.Items.AddRange([L.Hierarchy,L.Categories,L.Location,L.DateAdded,L.DateModified,L.FlatList,L.Links]);
-        level.Items.AddRange(L.PlaceLevels.Take(5).Select(x=>(L.English?"Group through   •   ":"დაჯგუფება   •   ")+x).ToArray());
+        level.Items.AddRange(L.PlaceLevels.Take(5).Select(x=>(L.English?"Group through   •   ":"ბოლო დონე   •   ")+x).ToArray());
         mode.SelectedIndex=0;level.SelectedIndex=4;
         BuildExplorer(split.Panel1);
         BuildPages(split.Panel2);

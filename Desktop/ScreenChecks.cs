@@ -291,6 +291,19 @@ internal sealed partial class DirectoryForm
         Check(categoryMenu?.Visible==true,"Tag assignment menu");
         Capture(this,"-Assign");
         categoryMenu!.Close();Application.DoEvents();
+        var clientMenu=(ToolStripMenuItem)MainMenuStrip!.Items[1];
+        var typeMenu=clientMenu.DropDownItems.OfType<ToolStripMenuItem>().Single(x=>x.Text==L.EntityKind);
+        clientMenu.ShowDropDown();typeMenu.Select();typeMenu.ShowDropDown();Application.DoEvents();
+        Check(typeMenu.DropDownItems.Count==Enum.GetValues<EntityType>().Length,"Entity menu coverage");
+        using(var capture=new Bitmap(Width,Height)){
+            DrawToBitmap(capture,new Rectangle(Point.Empty,Size));
+            foreach(var popup in new[]{clientMenu.DropDown,typeMenu.DropDown}){
+                var frame=popup.Bounds;frame.Offset(-Left,-Top);
+                if(new Rectangle(Point.Empty,Size).Contains(frame))popup.DrawToBitmap(capture,frame);
+            }
+            capture.Save("Clients-EntityTypes.png",ImageFormat.Png);
+        }
+        typeMenu.HideDropDown();clientMenu.HideDropDown();Application.DoEvents();
         identity.Trader.PerformClick();
         Check(inline.Visible&&inline.Input.Focused,"Inline brand focus");
         inline.Input.Text="Demo Market";Capture(this,"-InlineBrand");
@@ -344,7 +357,7 @@ internal sealed partial class DirectoryForm
         PageShot(5,-1,DetailMode.Tags,"-Tags");
         Reveal(west);Capture(this,"-Archived");
         Reveal(root);
-        PageShot(2,1,DetailMode.Email,"-Location");
+        PageShot(2,2,DetailMode.Email,"-Location");
         var district=Branches(tree.Nodes).OfType<SectionNode>().Single(n=>n.Label=="სოლოლაკი");
         Check(district.Nodes.Count==2&&district.MemberCount==3,"Nested counts by district");
         tree.SelectedNode=district;
@@ -468,11 +481,15 @@ internal sealed partial class DirectoryForm
             Check(nearby.Results.Items.Count==2&&nearby.Selection?.Client==depot,"Nearby list distance order");
             nearby.Radius.Value=0.1m;Check(nearby.Results.Items.Count==0,"Limit distance");
             nearby.Radius.Value=1;
+            Capture(nearby,"-NearbyList");
             nearby.ShowMap.PerformClick();Application.DoEvents();
             var timer=Stopwatch.StartNew();
             while(!nearby.Map.IsReady&&timer.ElapsedMilliseconds<9000){Application.DoEvents();Thread.Sleep(40);}
             Check(nearby.Map.Visible&&nearby.Map.Width>200,"Nearby map is visible");
             Capture(nearby,"-Nearby");
+            nearby.Size=nearby.MinimumSize;Application.DoEvents();
+            Check(nearby.Results.Columns.Cast<ColumnHeader>().Sum(h=>h.Width)<=nearby.Results.ClientSize.Width,"Fit distance column");
+            Capture(nearby,"-NearbySmall");
             nearby.Close();
         }
         using(var map=new MapDialog(root.Locations[0].Value,(41.693,44.801))){

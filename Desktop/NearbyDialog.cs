@@ -38,12 +38,36 @@ internal sealed class NearbyDialog : Form
     readonly Button open=Office.Button(L.Open,"book_open",115);
     internal readonly Button ShowMap=Office.Button(L.ShowMap,"map",161);
     readonly Label status=new(){AutoEllipsis=true,Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleLeft};
+    readonly Label siteInfo=new(){Dock=DockStyle.Bottom,AutoEllipsis=true,UseMnemonic=false,BackColor=Office.Wash,
+        Padding=new Padding(7,4,3,3),Height=53,TextAlign=ContentAlignment.MiddleLeft,AccessibleName=L.Address};
+    bool opened;
     readonly CheckBox archived=new(){Text=L.Archived,AutoSize=true,Margin=new Padding(10,5,0,0)};
     readonly SplitContainer split=new(){Dock=DockStyle.Fill,Width=960,Panel2Collapsed=true,SplitterDistance=470,Panel1MinSize=342,Panel2MinSize=320};
     Places.Hit[] hits=[];
     Address? Center=>(Origin.SelectedItem as Source)?.Site;
     int Index=>Results.SelectedIndices.Count>0?Results.SelectedIndices[0]:-1;
     internal Places.Hit? Selection=>Index>=0&&Index<hits.Length?hits[Index]:null;
+
+    void FitColumns(){
+        int width=Results.ClientSize.Width-LogicalToDeviceUnits(6);
+        if(width<LogicalToDeviceUnits(260))return;
+        int first=LogicalToDeviceUnits(hits.Length>=100?61:48);
+        int last=LogicalToDeviceUnits(98);
+        int middle=width-first-last;
+        int address=middle<LogicalToDeviceUnits(312)?0:middle*46/100;
+        Results.Columns[0].Width=first;
+        Results.Columns[2].Width=address;
+        Results.Columns[1].Width=middle-address;
+        Results.Columns[3].Width=last;
+    }
+
+    void Preview(){
+        open.Enabled=Selection!=null;
+        Map.Highlight(Index);
+        siteInfo.Text=Selection is {} hit ? hit.Client+Environment.NewLine+hit.Place.Label+"   •   "+hit.Place.Value :
+            Center==null?(L.English?"Choose a saved address with coordinates or pick a map pin.":"აირჩიეთ მისამართი კოორდინატებით ან მიუთითეთ ადგილი რუკაზე.") :
+            (L.English?"No pinned addresses in range. Increase the distance to search farther.":"ამ რადიუსში მისამართები ვერ მოიძებნა. გაზარდეთ მანძილი.");
+    }
 
     internal NearbyDialog(Client owner,Address? selected,Client[] clients)
     {
@@ -62,11 +86,8 @@ internal sealed class NearbyDialog : Form
         Office.Dress(Results);
         Results.Columns.Add("#",51);Results.Columns.Add(L.Client,172);Results.Columns.Add(L.Address,156);
         Results.Columns.Add(L.English?"Distance":"მანძილი",83,HorizontalAlignment.Right);
-        Results.SizeChanged+=(_,_)=>{
-            int total=Math.Max(216,Results.ClientSize.Width-Results.Columns[0].Width-Results.Columns[3].Width-6);
-            Results.Columns[1].Width=total/2;Results.Columns[2].Width=total-total/2;
-        };
-        split.Panel1.Controls.Add(Results);
+        Results.SizeChanged+=(_,_)=>FitColumns();
+        split.Panel1.Controls.AddRange([Results,siteInfo]);
         var legend=new Panel{Dock=DockStyle.Bottom,Height=30,BackColor=Office.Wash};
         var credit=new LinkLabel{Text="© OpenStreetMap contributors",Font=Office.Toolbar,AutoSize=true,Dock=DockStyle.Right,Padding=new Padding(2,7,4,0)};
         credit.LinkClicked+=(_,_)=>System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://www.openstreetmap.org/copyright"){UseShellExecute=true});
@@ -91,10 +112,15 @@ internal sealed class NearbyDialog : Form
         Origin.SelectedIndexChanged+=(_,_)=>RefreshHits();
         Radius.ValueChanged+=(_,_)=>RefreshHits();
         archived.CheckedChanged+=(_,_)=>RefreshHits();
-        Results.SelectedIndexChanged+=(_,_)=>{open.Enabled=Selection!=null;Map.Highlight(Index);};
+        Results.SelectedIndexChanged+=(_,_)=>Preview();
         Map.MarkerPicked+=i=>{if(i>=Results.Items.Count)return;Results.Items[i].Selected=true;Results.Items[i].EnsureVisible();};
         ShowMap.Click+=(_,_)=>{
             split.Panel2Collapsed=!split.Panel2Collapsed;
+            if(!opened&&!split.Panel2Collapsed){
+                split.SplitterDistance=(split.Width-split.SplitterWidth)/2;
+                opened=true;
+            }
+            FitColumns();
             ShowMap.Text=ShowMap.AccessibleName=split.Panel2Collapsed?L.ShowMap:(L.English?"Hide map":"რუკის დამალვა");
             Fit();
         };
@@ -127,10 +153,10 @@ internal sealed class NearbyDialog : Form
         }
         Results.EndUpdate();
         if(hits.Length>0)Results.Items[0].Selected=true;
-        open.Enabled=Selection!=null;ShowMap.Enabled=Center!=null;
+        FitColumns();Preview();ShowMap.Enabled=Center!=null;
         int count=hits.Select(x=>x.Client.Id).Distinct().Count();
         status.Text=Center==null?(L.English?"Pick a starting point on the map.":"აირჩიეთ საწყისი წერტილი რუკაზე.") :
-            L.English?$"{count} clients  •  {hits.Length} pinned addresses  •  straight-line distance":$"კლიენტები {count}  •  მისამართები {hits.Length}  •  პირდაპირი მანძილი";
+            L.English?$"Clients {count}  •  Sites {hits.Length}  •  Straight-line distance":$"კლიენტი {count}  •  მისამართი {hits.Length}  •  პირდაპირი მანძილი";
         Fit();
     }
 }

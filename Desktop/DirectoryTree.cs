@@ -227,7 +227,8 @@ internal sealed class DirectoryTree : TreeView
             if(section.Flat is bool flat){
                 var r=SwitchRect(area);
                 right=r.Left-Px(5);
-                ControlPaint.DrawButton(g,r,ButtonState.Normal);
+                if(Office.Contrast)ControlPaint.DrawButton(g,r,ButtonState.Normal);
+                else {Luna.Chrome(g,r);Luna.Rim(g,r,Office.Edge);}
                 int side=Math.Min(Px(16),r.Height-2);
                 string key=flat?"chart_organisation":"application_view_list";
                 glyphs.Draw(g,r.Left+Px(4),r.Top+(r.Height-side)/2,side,side,glyphs.Images.IndexOfKey(key));
