@@ -4,6 +4,12 @@ Open Clients.slnx with .NET 10 or run the Windows x64 desktop build with the .NE
 
 Use the globe menu or **Alt+L** to switch between **ქართული** and **English**. Georgian is the default. Each application remembers its own preference on this computer. Switching languages preserves the current draft, including unsaved fields. User data and XML values stay as entered. Windows supplies the language of system dialogs.
 
+## Windows requirements
+
+Install the **x64 [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0)**. The ZIP is framework-dependent. Use a serviced Windows 11 release for new installations. For older PCs, [Microsoft lists](https://github.com/dotnet/core/blob/main/release-notes/10.0/supported-os.md) Windows 10 Enterprise 1607, 1809 and 21H2. Check the exact edition and lifecycle. [2016 LTSB](https://learn.microsoft.com/lifecycle/products/windows-10-2016-ltsb) requires ESU after October 2026. [LTSC 2019](https://learn.microsoft.com/lifecycle/products/windows-10-enterprise-ltsc-2019) has extended support through 9 January 2029.
+
+The SDK's Windows 7.0 API target does not certify Windows 7 or 8.1. CI tests the current Windows runner. Test printing, fonts, display scaling and online services on the actual deployment image before rollout.
+
 ## Finding an organization
 
 **Ctrl+F** searches the local tree. Ordinary rows show an entity icon, name and gray tax ID. A search exposes matching contact details, category icons and the **Details** menu. Clear it with **Esc**. Use **Client → Entity type** or the tree context menu for a FatCow icon. **Automatic** interprets 11 digits as an individual and 9 as a company, including subclients. Other identifiers use a branch or group icon. An explicit choice is stored in the optional V1 `entityType` attribute. Recognized legacy icon metadata is converted on opening. **Client → Open GeoStat register** opens the public website without sending the selected client.

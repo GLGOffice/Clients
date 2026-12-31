@@ -21,6 +21,52 @@ try
 }
 finally{root.Delete(true);}
 
+// Two open editors, followed by an explicit sync decision in favour of older data.
+var parallel=Directory.CreateTempSubdirectory();
+try
+{
+    var path=parallel.FullName;
+    var now=DateTime.UtcNow;
+    var id=Guid.NewGuid();
+    var group=Guid.NewGuid();
+    var saved=new DirectoryStore();
+    saved.Clients.Records.Add(new(){Id=id,Name="Newer",CreatedUtc=now.AddDays(-3),UpdatedUtc=now});
+    saved.Categories.Records.Add(new(){Id=group,Label="Newer",UpdatedUtc=now});
+    saved.Save(path);
+    var editor=DirectoryStore.Read(path);
+    var accepted=DirectoryStore.Read(path);
+    accepted.Clients.Records.Single().Name="Chosen";
+    accepted.Clients.Records.Single().UpdatedUtc=now.AddDays(-1);
+    accepted.Categories.Records.Single().Label="Chosen";
+    accepted.Categories.Records.Single().UpdatedUtc=now.AddDays(-1);
+    var file=Path.Combine(path,"Clients.xml");
+    File.WriteAllBytes(file,DirectoryStore.Encode(accepted.Clients));
+    File.WriteAllBytes(Path.Combine(path,DirectoryStore.CategoryFile),DirectoryStore.Encode(accepted.Categories));
+    editor.Clients.Records.Add(new(){Id=Guid.NewGuid(),Name="Other",UpdatedUtc=now});
+    editor.Save(path);
+    var latest=DirectoryStore.Read(path);
+    Assert(latest.Clients.Records.Count==2&&latest.Clients.Records.Single(c=>c.Id==id).Name=="Chosen"&&latest.Categories.Records.Single().Label=="Chosen",
+        "An unrelated save preserves an older client and category chosen in sync");
+    editor.Clients.Records.Single(c=>c.Id==id).Name="Draft";
+    latest.Clients.Records.Single(c=>c.Id==id).Name="Concurrent";
+    latest.Save(path);
+    var before=File.ReadAllBytes(file);
+    Reject(()=>editor.Save(path),"Reject conflicting changes even with identical timestamps");
+    Assert(before.SequenceEqual(File.ReadAllBytes(file))&&editor.Clients.Records.Single(c=>c.Id==id).Name=="Draft",
+        "Concurrent save keeps the file and the unsaved draft intact");
+    editor=DirectoryStore.Read(path);
+    latest.Categories.Records.Single().Label="Other category";
+    latest.Save(path);
+    editor.Categories.Records.Single().Label="My category";
+    Reject(()=>editor.Save(path),"Two writers cannot silently replace a category");
+    var stale=DirectoryStore.Read(path);
+    latest.Clients.Records.RemoveAll(c=>c.Id==id);
+    File.WriteAllBytes(file,DirectoryStore.Encode(latest.Clients));
+    stale.Save(path);
+    Assert(!DirectoryStore.Read(path).Clients.Records.Any(c=>c.Id==id),"An unchanged missing record stays removed");
+}
+finally{parallel.Delete(true);}
+
 var sample=new ClientList{Records=[new Client{Id=Guid.NewGuid(),UpdatedUtc=DateTime.UtcNow,Name="Test",
     Addresses=[new(){Label="Office",City="A",Address="1"},new(){Label="Depot",City="B",Address="2"}],
     Contacts=[new(){Label="Sales",Person="A",Phone="01"},new(){Label="Shipping",Person="B",Phone="02"}]}]};
