@@ -1,8 +1,19 @@
 using GLGOffice.Clients;
-using Address=GLGOffice.Clients.Location;
 
 internal sealed partial class DirectoryForm
 {
+    readonly Dictionary<string,bool> flatPlaces=[];
+    void TogglePlace(SectionNode section){
+        if(section.Flat is not bool flat||!FinishField(true))return;
+        flatPlaces[section.Name]=!flat;
+        Rebuild();
+        if(tree.Nodes.Find(section.Name,true).FirstOrDefault() is {} updated){
+            updated.ExpandAll();
+            updated.EnsureVisible();
+        }
+        tree.Focus();
+    }
+
     TreeNode? firstMatch;
     readonly Dictionary<(int,int),HashSet<string>> expanded=new();
     (int,int)? previous;
@@ -63,13 +74,13 @@ internal sealed partial class DirectoryForm
                 }
                 return group;
             }
-            ClientNode Node(Client c,TreeNode? parentNode=null,bool related=false){
+            ClientNode Node(Client c,TreeNode? parentNode=null,bool related=false,Location? site=null){
                 var row=tree.Filtering&&results.TryGetValue(c.Id,out var result)?result:Row(c);
-                var address=row.Address;
+                var address=site??row.Address;
                 var phone=row.Phone?.Value;
                 if(phone!=null&&!formatted.ContainsKey(phone))formatted.Add(phone,PhoneText(phone));
                 var node=new ClientNode(c,phone==null?"":formatted[phone],address?.City??c.City??"",
-                    row.Email?.Value??"",address?.Value??c.Address??""){Result=tree.Filtering?row:null};
+                    row.Email?.Value??"",address?.Value??c.Address??""){Result=tree.Filtering?row:null,SiteAddress=site};
                 node.Badges=row.Categories;
                 if(!tree.Filtering)node.ToolTipText=c.ToString()+(c.Archived?L.ArchiveSuffix:"");
                 else if(node.Badges.Length>0)node.ToolTipText+=Environment.NewLine+string.Join(", ",node.Badges.Select(b=>b.Label));
@@ -88,6 +99,34 @@ internal sealed partial class DirectoryForm
                 foreach(var c in all.Where(c=>nodes.ContainsKey(c.Id)))
                     (c.ParentId is Guid p?nodes[p].Nodes:tree.Nodes).Add(nodes[c.Id]);
             }
+            else if(view==2){
+                var levels=L.PlaceLevels;
+                void Render(PlaceBranch branch,TreeNodeCollection into,bool allLevels=false){
+                    var label=branch.Name.Length==0?L.Unspecified:branch.Name;
+                    var section=new SectionNode(branch.Key,label,branch.Depth switch{0=>"world",1=>"folder",_=>"map"},null){
+                        MemberCount=branch.Members.Count,Text=$"{label}  ({branch.Members.Count})",
+                        ToolTipText=levels[branch.Depth]+" • "+label
+                    };
+                    into.Add(section);
+                    if(selectedSection==section.Name&&!filtering)focus=section;
+                    var children=branch.Children.ToArray();
+                    bool manual=flatPlaces.TryGetValue(branch.Key,out bool flat);
+                    if(!manual)flat=!allLevels&&(branch.Depth>=level.SelectedIndex||children.All(child=>child.Depth>level.SelectedIndex));
+                    if(children.Length>0){
+                        section.Flat=flat;
+                        section.ToolTipText+="   •   "+(flat?L.TreeAction:L.FlatAction)+" (Space)";
+                    }
+                    var direct=flat?branch.Members:new Dictionary<Client,Location>(branch.Direct);
+                    if(!flat)foreach(var child in children){
+                        if(!manual&&!allLevels&&child.Depth>level.SelectedIndex){
+                            foreach(var (member,location) in child.Members)direct.TryAdd(member,location);
+                        }
+                        else Render(child,section.Nodes,manual||allLevels);
+                    }
+                    foreach(var (c,location) in direct.OrderBy(p=>p.Key.Name))Node(c,section,site:location);
+                }
+                foreach(var branch in PlaceBranch.Build(visible).Children)Render(branch,tree.Nodes);
+            }
             else {
                 var categoriesById=tags;
                 foreach(var c in visible){
@@ -98,11 +137,6 @@ internal sealed partial class DirectoryForm
                                 var cat=categoriesById[id];
                                 Node(c,Group(cat.Label,"tag",cat));
                             }
-                            break;
-                        case 2:
-                            string? Part(Address a)=>level.SelectedIndex switch{0=>a.Country,1=>a.Region,2=>a.City,3=>a.District,_=>a.Street};
-                            foreach(var place in c.Locations.Select(Part).Select(x=>x?.Trim()).Where(x=>!string.IsNullOrWhiteSpace(x)).Distinct().DefaultIfEmpty(level.SelectedIndex==2?c.City:null))
-                                Node(c,Group(place,"map"));
                             break;
                         case 3:case 4:
                             var day=(view==3?c.CreatedUtc:c.UpdatedUtc).ToLocalTime();
@@ -126,7 +160,7 @@ internal sealed partial class DirectoryForm
                     tree.Nodes.Add(n);
                 }
             }
-            if(term!="")tree.ExpandAll();
+            if(term!=""||view==2&&!expanded.ContainsKey(keyMode))tree.ExpandAll();
             else if(expanded.TryGetValue(keyMode,out var open)){
                 foreach(var n in Branches(tree.Nodes))if(open.Contains(n.Name))n.Expand();
             }else foreach(TreeNode n in tree.Nodes)n.Expand();

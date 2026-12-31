@@ -63,6 +63,7 @@ try{
     leaf.Phones[1].IsPrimary=false;catalog.Validate();
 }
 finally{folder.Delete(true);}
+PlaceChecks.Run(Assert,Reject);
 await TaxpayerChecks.Run(Assert);
 using var http=new HttpClient(new Fixture());
 var rs=new TaxpayerLookup(http);

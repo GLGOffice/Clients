@@ -2,6 +2,17 @@
 internal static class L
 {
     internal static bool English => System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "en";
+    internal static string EntityKind => English ? "Entity type" : "სუბიექტის ტიპი";
+    internal static string LogoUnavailable => English ? "Cannot load logo. Choose a PNG or JPEG image." : "ლოგო ვერ ჩაიტვირთა. აირჩიეთ PNG ან JPEG სურათი.";
+    internal static string Logo => English ? "Client logo" : "კლიენტის ლოგო";
+    internal static string Nearby => English ? "Nearby clients" : "ახლომდებარე კლიენტები";
+    internal static string NearbyShort => English ? "Nearby" : "ახლოს";
+    internal static string ShowMap => English ? "Show on map" : "რუკაზე ჩვენება";
+    internal static string StateRegion => English ? "State / region" : "რეგიონი";
+    internal static string Settlement => English ? "City / village" : "ქალაქი/სოფელი";
+    internal static string[] PlaceLevels => [Country,StateRegion,Settlement,District,Street,Unspecified];
+    internal static string FlatAction => English ? "Flat" : "სია";
+    internal static string TreeAction => English ? "Tree" : "ხე";
     internal static string SwitchLanguage => English ? "Switch interface language" : "ინტერფეისის ენის შეცვლა";
     internal static string Action => English ? "Action" : "მოქმედება";
     internal static string Active => English ? "Active" : "აქტიური";

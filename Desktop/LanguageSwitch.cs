@@ -18,6 +18,7 @@ internal sealed partial class DirectoryForm
             changes = old.changes;
             drafts.UnionWith(old.drafts);
             pendingClients.UnionWith(old.pendingClients);
+            foreach(var (name,png) in old.pendingLogos)pendingLogos[name]=png;
             previous = null;
             expanded.Clear();
             foreach (var pair in old.expanded) expanded[pair.Key] = pair.Value;
@@ -25,6 +26,7 @@ internal sealed partial class DirectoryForm
                 expanded[key] = Branches(old.tree.Nodes).Where(n => n.IsExpanded).Select(n => n.Name).ToHashSet();
             mode.SelectedIndex = old.mode.SelectedIndex;
             level.SelectedIndex = old.level.SelectedIndex;
+            foreach(var (path,value) in old.flatPlaces)flatPlaces[path]=value;
             tree.Detail = old.tree.Detail;
             search.Text = old.search.Text;
             detailSplit.SplitterDistance = old.detailSplit.SplitterDistance;

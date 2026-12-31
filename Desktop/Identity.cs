@@ -68,6 +68,7 @@ internal sealed partial class DirectoryForm
             editIdentity.Image=Art.Icon(editing?"accept":"pencil");
         }
         if(current!=null&&!editing)identity.Bind(current,db);
+        ShowLogo(editing?null:current);
         if(focus){
             if(editing){vat.Focus();vat.SelectAll();}
             else{tabs.Focus();Rebuild();}

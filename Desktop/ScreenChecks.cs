@@ -151,9 +151,20 @@ internal sealed partial class DirectoryForm
             i++;
         }
         var testIcon=new Client{TaxId="00000000001"};
-        Check(EntityIcons.For(testIcon)=="user"&&EntityIcons.For(branch)=="house"&&EntityIcons.For(root)=="building","Detect entity icon");
-        EntityIcons.Choose(testIcon,"group");Check(EntityIcons.For(testIcon)=="group","Manual icon");
-        EntityIcons.Choose(testIcon,"");Check(EntityIcons.For(testIcon)=="user"&&testIcon.Metadata.Count==0,"Automatic icon reset");
+        var legacyIcon=new Client{Metadata=[new Fact{Key="GLGOffice.Clients.Icon",Value="house"}]};
+        Check(Upgrade(legacyIcon)&&legacyIcon.EntityType==EntityType.Branch&&legacyIcon.Metadata.Count==0,"Legacy icon conversion");
+        Check(EntityIcons.Options.All(x=>Art.Icons.Images.ContainsKey(x.Key)),"Missing FatCow entity image");
+        branch.Locations[0].Region=depot.Locations[0].Region="თბილისი";
+        branch.Locations[0].District=depot.Locations[0].District="სოლოლაკი";
+        branch.Locations[0].Street="ლადო ასათიანის ქ.";depot.Locations[0].Street="გალაკტიონ ტაბიძის ქ.";
+        branch.Locations[0].Latitude=41.6902m;branch.Locations[0].Longitude=44.7994m;
+        depot.Locations[0].Latitude=41.6922m;depot.Locations[0].Longitude=44.8035m;
+        port.Locations[0].Region=root.Locations[1].Region="აჭარა";
+        shop.Locations[0].Region=west.Locations[0].Region="იმერეთი";
+        Check(EntityIcons.For(testIcon)=="user"&&EntityIcons.For(branch)=="building"&&EntityIcons.For(root)=="building","Detect entity icon");
+        depot.EntityType=EntityType.Warehouse;shop.EntityType=EntityType.Market;
+        testIcon.EntityType=EntityType.Group;Check(EntityIcons.For(testIcon)=="group","Manual icon");
+        testIcon.EntityType=EntityType.Auto;Check(EntityIcons.For(testIcon)=="user"&&testIcon.Metadata.Count==0,"Automatic icon reset");
         var legacy=new Client{Phone="555 12 34 56",City="Test",Address="First"};
         Check(Upgrade(legacy)&&legacy.Phones.Single().Value=="+995555123456"&&!Upgrade(legacy),"Legacy conversion");
         db.Validate();
@@ -280,6 +291,19 @@ internal sealed partial class DirectoryForm
         Check(categoryMenu?.Visible==true,"Tag assignment menu");
         Capture(this,"-Assign");
         categoryMenu!.Close();Application.DoEvents();
+        var clientMenu=(ToolStripMenuItem)MainMenuStrip!.Items[1];
+        var typeMenu=clientMenu.DropDownItems.OfType<ToolStripMenuItem>().Single(x=>x.Text==L.EntityKind);
+        clientMenu.ShowDropDown();typeMenu.Select();typeMenu.ShowDropDown();Application.DoEvents();
+        Check(typeMenu.DropDownItems.Count==Enum.GetValues<EntityType>().Length,"Entity menu coverage");
+        using(var capture=new Bitmap(Width,Height)){
+            DrawToBitmap(capture,new Rectangle(Point.Empty,Size));
+            foreach(var popup in new[]{clientMenu.DropDown,typeMenu.DropDown}){
+                var frame=popup.Bounds;frame.Offset(-Left,-Top);
+                if(new Rectangle(Point.Empty,Size).Contains(frame))popup.DrawToBitmap(capture,frame);
+            }
+            capture.Save("Clients-EntityTypes.png",ImageFormat.Png);
+        }
+        typeMenu.HideDropDown();clientMenu.HideDropDown();Application.DoEvents();
         identity.Trader.PerformClick();
         Check(inline.Visible&&inline.Input.Focused,"Inline brand focus");
         inline.Input.Text="Demo Market";Capture(this,"-InlineBrand");
@@ -329,11 +353,23 @@ internal sealed partial class DirectoryForm
         Check(overview.Visible&&members.Items.Count==3&&!editor.Visible,"Group overview");
         Capture(this,"-Members");
         members.Items[0].Selected=true;OpenMember();Check(current==root&&editor.Visible,"Open group member");
-        level.SelectedIndex=2;
+        level.SelectedIndex=4;
         PageShot(5,-1,DetailMode.Tags,"-Tags");
         Reveal(west);Capture(this,"-Archived");
         Reveal(root);
-        PageShot(2,1,DetailMode.Email,"-Location");
+        PageShot(2,2,DetailMode.Email,"-Location");
+        tree.SelectedNode=tree.Nodes.Find(root.Id.ToString(),true).Cast<ClientNode>().Single(n=>n.City=="ბათუმი");
+        Check(lists[2].SelectedItems.Count==1&&lists[2].SelectedItems[0].Tag==root.Locations[1],"Use actual branch address, including non-primary sites");
+        Capture(this,"-Location");
+        var district=Branches(tree.Nodes).OfType<SectionNode>().Single(n=>n.Label=="სოლოლაკი");
+        Check(district.Nodes.Count==2&&district.MemberCount==3,"Nested counts by district");
+        tree.SelectedNode=district;
+        Check(members.Items.Count==3,"Distinct clients in group overview");
+        TogglePlace(district);
+        Check(tree.SelectedNode is SectionNode{Flat:true} flat&&flat.Nodes.Count==3&&flat.Nodes.Cast<TreeNode>().All(n=>n is ClientNode),"District flattened");
+        Capture(this,"-LocationFlat");
+        TogglePlace((SectionNode)tree.SelectedNode!);
+        tree.SelectedNode=tree.Nodes.Find(root.Id.ToString(),true).First();
         PageShot(3,3,DetailMode.Dates,"-Created");
         PageShot(4,0,DetailMode.Address,"-Modified");
         PageShot(5,1,DetailMode.Compact,"-Flat");
@@ -438,6 +474,41 @@ internal sealed partial class DirectoryForm
         var actions=recordTabs[0].Controls.OfType<ToolStrip>().Single();
         DialogShot("-Delete",()=>actions.Items[2].PerformClick());
         Check(root.Phones.Count==2&&!dirty,"Cancelled dialogs must not change records");
+        using(var fields=new EntryDialog("Address","house","")){
+            var address=new AddressFields(fields,fields.Field(L.Address,"Manual"),root.Locations[0]);
+            address.Apply(new Address{City="Town"});
+            Check(address.Build() is {City:"Town",PostalCode:"0105",Building:"8",Unit:"2",Street:not null},"Missing reverse fields retain manual values");
+        }
+        using(var rural=new EntryDialog(L.Address,"house",root.ToString(),true)){
+            rural.Field(L.Label,"Village");
+            var field=rural.Field(L.Address,null);
+            rural.Field(L.Person,null);
+            rural.Primary(new CheckBox{Checked=true,Enabled=false});
+            var village=new AddressFields(rural,field,new Address{Country="საქართველო",Region="სამეგრელო-ზემო სვანეთი",City="უშგული",District="მესტია"});
+            Check(village.Build() is {Street:null,PostalCode:null},"Rural editor permits missing street and postal code");
+            rural.Show(this);Capture(rural,"-Village");rural.Close();
+        }
+        using(var unpinned=new NearbyDialog(root,root.Locations[1],db.Clients.Records.ToArray())){
+            unpinned.Show(this);Application.DoEvents();
+            Check(unpinned.Origin.SelectedIndex<0&&!unpinned.ShowMap.Enabled,"An unpinned branch must not silently use the main office");
+            unpinned.Close();
+        }
+        using(var nearby=new NearbyDialog(root,root.Locations[0],db.Clients.Records.ToArray())){
+            nearby.Show(this);Application.DoEvents();
+            Check(nearby.Results.Items.Count==2&&nearby.Selection?.Client==depot,"Nearby list distance order");
+            nearby.Radius.Value=0.1m;Check(nearby.Results.Items.Count==0,"Limit distance");
+            nearby.Radius.Value=1;
+            Capture(nearby,"-NearbyList");
+            nearby.ShowMap.PerformClick();Application.DoEvents();
+            var timer=Stopwatch.StartNew();
+            while(!nearby.Map.IsReady&&timer.ElapsedMilliseconds<9000){Application.DoEvents();Thread.Sleep(40);}
+            Check(nearby.Map.Visible&&nearby.Map.Width>200,"Nearby map is visible");
+            Capture(nearby,"-Nearby");
+            nearby.Size=nearby.MinimumSize;Application.DoEvents();
+            Check(nearby.Results.Columns.Cast<ColumnHeader>().Sum(h=>h.Width)<=nearby.Results.ClientSize.Width,"Fit distance column");
+            Capture(nearby,"-NearbySmall");
+            nearby.Close();
+        }
         using(var map=new MapDialog(root.Locations[0].Value,(41.693,44.801))){
             map.Show(this);
             var watch=Stopwatch.StartNew();
@@ -558,11 +629,46 @@ internal sealed partial class DirectoryForm
             Check(browser.Selected?.Email==root.Emails[1],"Search secondary contact person");
             DisplayCard();
             folder=temp.FullName;
-            EntityIcons.Choose(root,"group");
+            root.EntityType=EntityType.Group;
+            using(var sample=new Bitmap(180,150)){
+                using(var g=Graphics.FromImage(sample)){
+                    g.Clear(Color.White);
+                    g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                    g.FillEllipse(Brushes.MidnightBlue,17,2,146,146);
+                    using var font=new Font("Segoe UI",65,FontStyle.Bold,GraphicsUnit.Pixel);
+                    using var align=new StringFormat{Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center};
+                    g.DrawString("DS",font,Brushes.White,new RectangleF(0,0,180,144),align);
+                }
+                string file=Path.Combine(folder,"demo.png");sample.Save(file,ImageFormat.Png);
+                using var logo=new LogoDialog(root,null,null);
+                logo.Show(this);logo.LoadImage(()=>LogoImage.Import(file),true);
+                var timer=Stopwatch.StartNew();
+                while(logo.Bytes==null&&timer.ElapsedMilliseconds<3000){Application.DoEvents();Thread.Sleep(10);}
+                Check(logo.Bytes!=null&&logo.Embed.Checked,"Choose logo");
+                logo.Link.Checked=true;
+                Capture(logo,"-Logo");
+                ((Button)logo.AcceptButton!).PerformClick();
+                root.Logo=logo.Result;
+                pendingLogos[root.Logo!.Href!]=logo.Bytes!;
+            }
             Save();
             LoadFolder(temp.FullName);
-            Check(current!=null&&EntityIcons.For(current)=="group","Entity icon saved as V1 metadata");
+            Check(current!=null&&EntityIcons.For(current)=="group","Entity type saved as V1 enum");
             Check(!dirty&&current?.Id==root.Id&&current.Phones[1].IsPrimary&&current.Phones[0].Value=="+995555123457"&&current.TradeName=="New brand"&&current.CategoryIds.Count==2,"Save and reopen");
+            var descendant=db.Clients.Records.Single(c=>c.Id==depot.Id);
+            Reveal(descendant);Application.DoEvents();
+            var logoTimer=Stopwatch.StartNew();
+            while(loadingLogo!=null&&logoTimer.ElapsedMilliseconds<3000){Application.DoEvents();Thread.Sleep(10);}
+            Check(logoButton.Visible&&logoButton.Image?.Width>20&&descendant.Logo==null,"Linked logo resolved through two ancestors");
+            Capture(this,"-InheritedLogo");
+            using(var fallback=new LogoDialog(descendant,descendant.LogoOwner(db.Clients.Records),null,Resolve(root.Logo!))){
+                fallback.Show(this);var wait=Stopwatch.StartNew();
+                while(fallback.Bytes==null&&wait.ElapsedMilliseconds<3000){Application.DoEvents();Thread.Sleep(10);}
+                Check(fallback.Inherit.Checked&&fallback.Bytes!=null,"Inherited preview with separate source");
+                Capture(fallback,"-LogoParent");
+                fallback.Close();
+            }
+            Reveal(db.Clients.Records.Single(c=>c.Id==root.Id));
             Size=MinimumSize;Application.DoEvents();
             Check(split.Panel2.Right<=split.ClientSize.Width&&tabs.GetTabRect(tabs.TabCount-1).Right<=tabs.Width,"Minimum editor width");
             var other=Directory.CreateDirectory(Path.Combine(temp.FullName,"empty"));

@@ -191,7 +191,7 @@ internal sealed class DirectoryBrowser : Panel
             if(clear){Search.Clear();Field.SelectedIndex=0;sort=0;reverse=false;letter="";group="all";}
             presenter.Bind(db);
             Groups.Nodes.Clear();glyphs.Images.Clear();_=glyphs.Handle;
-            foreach(string key in new[]{"group","accept","box","house","building","user","bullet_error","tag","tag_red","map","folder"}){
+            foreach(string key in new[]{"group","accept","box","house","building","user","bullet_error","tag","tag_red","map","folder"}.Union(EntityIcons.Keys)){
                 using var bitmap=Art.Icon(key);glyphs.Images.Add(key,bitmap);
             }
             var byTag=new TreeNode(L.Categories){ImageKey="tag_red",SelectedImageKey="tag_red"};

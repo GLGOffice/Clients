@@ -7,6 +7,7 @@ internal sealed class ClientNode : TreeNode
     internal readonly Client Record;
     internal Category[] Badges=[];
     internal DirectoryRow? Result;
+    internal Location? SiteAddress;
     internal FindField? Match=>Result?.MatchedField;
     internal string MatchedText=>Result?.Match??"";
     internal readonly string Phone, City, Email, Address, Added, Modified;
@@ -30,6 +31,8 @@ internal sealed class ClientNode : TreeNode
 
 internal sealed class SectionNode : TreeNode
 {
+    internal int? MemberCount;
+    internal bool? Flat;
     internal readonly Category? Category;
     internal readonly string Label;
     internal SectionNode(string key, string label, string icon, Category? category) : base(label)
@@ -147,9 +150,27 @@ internal sealed class DirectoryTree : TreeView
         base.Dispose(disposing);
     }
 
+    internal event Action<SectionNode>? TogglePlace;
+    Rectangle SwitchRect(Rectangle row){
+        int width=LogicalToDeviceUnits(62),height=Math.Min(row.Height-2,LogicalToDeviceUnits(21));
+        return new Rectangle(ClientSize.Width-width-2,row.Top+(row.Height-height)/2,width,height);
+    }
+    protected override void OnKeyDown(KeyEventArgs e){
+        if(e.KeyData==Keys.Space&&SelectedNode is SectionNode {Flat:not null} section){
+            e.SuppressKeyPress=true;
+            TogglePlace?.Invoke(section);
+            return;
+        }
+        base.OnKeyDown(e);
+    }
     protected override void OnMouseDown(MouseEventArgs e)
     {
         var hit = HitTest(e.Location);
+        if(e.Button==MouseButtons.Left && hit.Node is SectionNode {Flat:not null} section &&
+           SwitchRect(section.Bounds).Contains(e.Location)){
+            TogglePlace?.Invoke(section);
+            return;
+        }
         if (hit.Node != null && (e.Button == MouseButtons.Right ||
             (hit.Location & TreeViewHitTestLocations.RightOfLabel) != 0))
             SelectedNode = hit.Node;
@@ -204,8 +225,18 @@ internal sealed class DirectoryTree : TreeView
         if (node is SectionNode section)
         {
             if(!Office.Contrast&&!selected)Luna.Chrome(g,area);
-            Write(section.Label,left,area.Top,right-Px(43),area.Height,ink,true);
-            Write(node.Nodes.Count.ToString(),right-Px(42),area.Top,right,area.Height,ink,true,true);
+            if(section.Flat is bool flat){
+                var r=SwitchRect(area);
+                right=r.Left-Px(5);
+                if(Office.Contrast)ControlPaint.DrawButton(g,r,ButtonState.Normal);
+                else {Luna.Chrome(g,r);Luna.Rim(g,r,Office.Edge);}
+                int side=Math.Min(Px(16),r.Height-2);
+                string key=flat?"chart_organisation":"application_view_list";
+                glyphs.Draw(g,r.Left+Px(4),r.Top+(r.Height-side)/2,side,side,glyphs.Images.IndexOfKey(key));
+                Write(flat?L.TreeAction:L.FlatAction,r.Left+Px(7)+side,r.Top,r.Right-Px(2),r.Height,SystemColors.ControlText);
+            }
+            Write(section.Label,left,area.Top,right-Px(33),area.Height,ink,true);
+            Write((section.MemberCount??node.Nodes.Count).ToString(),right-Px(32),area.Top,right,area.Height,ink,true,true);
         }
         else if (node is ClientNode row)
         {
