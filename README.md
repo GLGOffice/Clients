@@ -16,12 +16,12 @@ The comparison shows **Field**, **Current**, **Action** and **Registry**. From l
 
 | Action | Preview | Effect on confirmation |
 | --- | --- | --- |
-| Keep local | Current value in rose | Keep the client's value. The red icon never deletes anything. |
+| Keep local | Current value in bold green, registry suggestion crossed out in red | Keep the client's value. The red icon never deletes anything. |
 | No change | Both sides in blue | Skip the field, including an empty local field. |
-| Use registry | Registry value in green | Fill the blank or replace the local value with the RS.ge value. |
+| Use registry | Registry value in bold green, existing value crossed out in red | Fill the blank or replace the local value with the RS.ge value. |
 
 - Matching or empty pairs disable all three actions. A local-only value allows **Keep local**. A registry-only value allows **No change** and **Use registry**.
-- Choosing an action replaces the three buttons with one undo arrow labeled with the choice. Click the arrow to reopen that row. **Tab** skips unavailable actions. **Space** activates the focused button. Use **Page Up**, **Page Down**, **Home** or **End** to scroll.
+- **Undo** reopens a row and restores keyboard focus. Its tooltip and accessible name include the pending action. A dash indicates a missing value and is never crossed out. **Tab** skips unavailable actions. **Space** activates the focused button. Use **Page Up**, **Page Down**, **Home** or **End** to scroll.
 - **All fields** replaces pending choices with the requested action wherever it is available. Unavailable rows return to undecided. You can still undo individual rows.
 - **Confirm** applies only pending registry values. You get an additional prompt before replacing existing data. Unchosen fields stay unchanged. **Esc** cancels the review. **Ctrl+S** saves applied changes from the client card.
 - The registered name updates `Name`. The eight other values use optional V1 metadata keys with the prefix `RS.ge.` and the suffixes `RegisteredSubject`, `Status`, `VatPayer`, `StartDate`, `NonResident`, `Mortgage`, `Sequestration` and `AdditionalStatus`. The comparison shows dates in day/month/year order and retains the source text in XML.

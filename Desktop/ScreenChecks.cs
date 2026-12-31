@@ -389,7 +389,12 @@ internal sealed partial class DirectoryForm
                 statusRow.Commands[local].PerformClick();
                 Check(statusRow.Undo.Focused&&statusRow.Commands.Values.All(b=>!b.Visible)&&compare.Apply.Enabled&&
                     compare.RegistryFields.Length==0,"Local decision is reversible and makes no writes");
+                Check(statusRow.Undo.Text==(L.English?"Undo":"გაუქმება")&&statusRow.Local.Font.Bold&&
+                    statusRow.Other.Font.Strikeout&&statusRow.Undo.AccessibleName!.Contains(TaxpayerActions.Title(local)),
+                    "Undo describes the selected action and local wins");
                 statusRow.Undo.PerformClick();
+                Check(statusRow.Local.Font.Style==FontStyle.Regular&&statusRow.Other.Font.Style==FontStyle.Regular&&
+                    statusRow.Other.BackColor==statusRow.Local.BackColor,"Undo resets both values");
                 Check(statusRow.Commands[local].Focused&&!statusRow.Undo.Visible&&!compare.Apply.Enabled,"Undo restores focus and choices");
                 compare.Bulk[remote].PerformClick();
                 Check(compare.RegistryFields.Length==6&&!localOnly.Undo.Visible&&localOnly.Commands[local].Visible,
@@ -407,6 +412,9 @@ internal sealed partial class DirectoryForm
                 dateRow.Commands[skip].PerformClick();
                 statusRow.Commands[remote].PerformClick();
                 vatRow.Commands[remote].PerformClick();
+                Check(statusRow.Local.Font.Strikeout&&statusRow.Other.Font.Bold&&!vatRow.Local.Font.Strikeout&&
+                    vatRow.Other.Font.Bold&&dateRow.Local.Mark==ValueMark.Skipped&&dateRow.Other.Font.Style==FontStyle.Regular,
+                    "Discard only real values and leave skipped rows neutral");
                 Check(compare.Apply.Enabled&&compare.RegistryFields.SequenceEqual([TaxpayerField.Status,TaxpayerField.VatPayer])&&
                     example.Metadata.Count==3&&example.Metadata[0].Value=="პასიური"&&example.Name==root.Name,
                     "Only registry choices may eventually change a value");
