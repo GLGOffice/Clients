@@ -2,4 +2,5 @@
   <PropertyGroup><TargetFramework>net10.0</TargetFramework><OutputType>Exe</OutputType></PropertyGroup>
   <ItemGroup><ProjectReference Include="../src/GLGOffice.Clients/GLGOffice.Clients.csproj"/></ItemGroup>
   <ItemGroup><Compile Include="../Desktop/TaxpayerDecisions.cs" Link="TaxpayerDecisions.cs"/></ItemGroup>
+  <ItemGroup><Compile Include="../Desktop/Places.cs" Link="Places.cs"/></ItemGroup>
 </Project>

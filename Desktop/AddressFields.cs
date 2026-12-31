@@ -10,13 +10,15 @@ internal sealed class AddressFields
     public AddressFields(EntryDialog dlg,TextBox value,Address? a)
     {
         text=value;
+        text.PlaceholderText=L.English?"Automatic from location if blank":"ცარიელი ველი შეივსება მდებარეობით";
         var map=Office.Button(L.PickOnMap,"map",159);
         dlg.Section(L.Location,map);
-        (country,region)=dlg.Pair(L.Country,a?.Country,L.Region,a?.Region);
-        (city,district)=dlg.Pair(L.City,a?.City,L.District,a?.District);
+        (country,region)=dlg.Pair(L.Country,a?.Country,L.StateRegion,a?.Region);
+        (city,district)=dlg.Pair(L.Settlement,a?.City,L.District,a?.District);
         street=dlg.Field(L.Street,a?.Street);
         (building,unit)=dlg.Pair(L.Building,a?.Building,L.AptOffice,a?.Unit);
         postal=dlg.Field(L.PostalCode,a?.PostalCode);
+        postal.PlaceholderText=street.PlaceholderText=L.English?"Optional":"არასავალდებულო";
         (lat,lon)=dlg.Pair(L.Latitude,a?.Latitude?.ToString(Numbers),L.Longitude,a?.Longitude?.ToString(Numbers));
         map.Click+=(_,_)=>{
             using var picker=new MapDialog(text.Text,decimal.TryParse(lat.Text,NumberStyles.Float,Numbers,out var y)&&decimal.TryParse(lon.Text,NumberStyles.Float,Numbers,out var x)&&y is >=-85 and <=85&&x is >=-180 and <=180
@@ -25,10 +27,18 @@ internal sealed class AddressFields
             lat.Text=picker.Map.Lat.ToString("F7",Numbers);
             lon.Text=picker.Map.Lon.ToString("F7",Numbers);
             if(picker.UseAddress && picker.Selected is Address found){
-                text.Text=found.Value;country.Text=found.Country;city.Text=found.City;region.Text=found.Region;
-                district.Text=found.District;street.Text=found.Street;building.Text=found.Building;postal.Text=found.PostalCode;
+                Apply(found);
+
             }
         };
+    }
+    internal void Apply(Address found){
+        // An incomplete reverse lookup must not erase a manually supplied field.
+        static void Set(TextBox box,string? value){if(!string.IsNullOrWhiteSpace(value))box.Text=value;}
+        if(string.IsNullOrWhiteSpace(text.Text)||found.Street!=null)Set(text,found.Value);
+        Set(country,found.Country);Set(region,found.Region);Set(city,found.City);Set(district,found.District);
+        Set(street,found.Street);Set(building,found.Building);Set(postal,found.PostalCode);
+        if(string.IsNullOrWhiteSpace(unit.Text))Set(unit,found.Unit);
     }
     public Address Build(){
         static string? Read(TextBox t)=>string.IsNullOrWhiteSpace(t.Text)?null:t.Text.Trim();
@@ -54,19 +64,7 @@ internal static class Geography
     {
         string host=Environment.GetEnvironmentVariable("GLGOFFICE_PHOTON")??"https://photon.komoot.io";
         using var doc=JsonDocument.Parse(await Http.GetByteArrayAsync(host.TrimEnd('/')+"/"+query,token));
-        List<Address> items=[];
-        foreach(var feature in doc.RootElement.GetProperty("features").EnumerateArray()){
-            var p=feature.GetProperty("properties");
-            var xy=feature.GetProperty("geometry").GetProperty("coordinates");
-            string? Get(string key)=>p.TryGetProperty(key,out var v)?v.ToString():null;
-            string? street=Get("street")??(Get("type")=="street"?Get("name"):null);
-            string? city=Get("city")??(Get("type")=="city"?Get("name"):null);
-            string line=string.Join(", ",new[]{Get("name"),street,Get("housenumber"),city,Get("country")}.Where(v=>!string.IsNullOrWhiteSpace(v)).Distinct());
-            if(line!="")items.Add(new Address{Value=line,Latitude=xy[1].GetDecimal(),Longitude=xy[0].GetDecimal(),Country=Get("country"),
-                Region=Get("state")??Get("county"),City=city,District=Get("district")??Get("locality"),Street=street,
-                Building=Get("housenumber"),PostalCode=Get("postcode")});
-        }
-        return items;
+        return Places.Parse(doc.RootElement);
     }
 }
 internal sealed class MapDialog:Form

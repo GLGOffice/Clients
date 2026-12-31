@@ -91,7 +91,13 @@ internal sealed partial class DirectoryForm
             openMember.Enabled=false;
             members.BeginUpdate();
             members.Items.Clear();
-            foreach(ClientNode n in node.Nodes)
+            static IEnumerable<ClientNode> Children(TreeNode group){
+                foreach(TreeNode child in group.Nodes){
+                    if(child is ClientNode client)yield return client;
+                    else foreach(var descendant in Children(child))yield return descendant;
+                }
+            }
+            foreach(var n in Children(section).DistinctBy(n=>n.Record.Id).OrderBy(n=>n.Text))
                 Office.Stripe(members,new ListViewItem(new[]{n.Text,n.Record.TaxId??"",n.Phone,n.City}){Tag=n,ImageKey=n.ImageKey});
             members.EndUpdate();
         }

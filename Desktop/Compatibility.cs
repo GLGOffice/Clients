@@ -6,7 +6,7 @@ internal sealed partial class DirectoryForm
     // Earlier V1 files used scalar defaults and combined phone/email presets.
     // Keep unparseable values verbatim for review, never silently invent a phone.
     static bool Upgrade(Client c){
-        bool changed=false;
+        bool changed=EntityIcons.Upgrade(c);
         string Label(IEnumerable<Contact> values,string label){
             var candidate=label;
             for(int i=2;values.Any(x=>x.Label.Equals(candidate,StringComparison.OrdinalIgnoreCase));i++)candidate=label+" "+i;

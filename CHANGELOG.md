@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.0-beta.15
+
+- Pick an exact map pin, keep incomplete rural addresses and fill more address components from Photon.
+- Explore nested locations down to the street. Flatten a branch, search nearby sites by radius and open a pinned address directly from the results.
+- Choose a FatCow entity type or detect companies and individuals from their IDs. Open GeoStat for manual checks.
+- Inherit logos across branches and save a PNG inline or by relative link. Upgrade Invoices to 1.0.0-beta.11 before syncing these optional V1 fields.
+
 ## 1.0.0-beta.14
 
 - Show the accepted RS.ge comparison value in bold green and the discarded value in red with a strikethrough. Keep missing values neutral and skipped rows blue.

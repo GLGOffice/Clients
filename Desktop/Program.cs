@@ -97,8 +97,8 @@ internal sealed partial class DirectoryForm : Form
         };
         InstallCommands(split);
         mode.Items.AddRange([L.Hierarchy,L.Categories,L.Location,L.DateAdded,L.DateModified,L.FlatList,L.Links]);
-        level.Items.AddRange([L.Country,L.Region,L.City,L.District,L.Street]);
-        mode.SelectedIndex=0;level.SelectedIndex=2;
+        level.Items.AddRange(L.PlaceLevels.Take(5).Select(x=>(L.English?"Group through   •   ":"დაჯგუფება   •   ")+x).ToArray());
+        mode.SelectedIndex=0;level.SelectedIndex=4;
         BuildExplorer(split.Panel1);
         BuildPages(split.Panel2);
         BuildEditor();
@@ -112,14 +112,15 @@ internal sealed partial class DirectoryForm : Form
         InstallInline();
         tree.AfterSelect+=(_,e)=>{if(!loading)Visit(e.Node);};
         mode.SelectedIndexChanged+=(_,_)=>Rebuild();
-        level.SelectedIndexChanged+=(_,_)=>Rebuild();
+        level.SelectedIndexChanged+=(_,_)=>{flatPlaces.Clear();Rebuild();};
+        tree.TogglePlace+=TogglePlace;
         search.TextChanged+=(_,_)=>Rebuild(true);
         legal.TextChanged+=(_,_)=>{if(!loading&&current!=null){StopLookup();current.Name=legal.Text.Trim();Touch();}};
         vat.TextChanged+=(_,_)=>{if(!loading&&current!=null){current.TaxId=Optional(vat.Text);Touch();QueueLookup();}};
         trade.TextChanged+=(_,_)=>{if(!loading&&current!=null){current.TradeName=Optional(trade.Text);Touch();}};
         tax.SelectionChangeCommitted+=(_,_)=>{if(!loading&&current!=null){current.IsTaxPayer=tax.SelectedIndex switch{1=>true,2=>false,_=>(bool?)null};Touch();Rebuild();}};
         archived.CheckedChanged+=(_,_)=>{if(!loading&&current!=null){current.Archived=archived.Checked;Touch();Rebuild();}};
-        parent.SelectionChangeCommitted+=(_,_)=>{if(current!=null){current.ParentId=(parent.SelectedItem as Client)?.Id;goParent.Enabled=current.ParentId.HasValue;Touch();Rebuild();}};
+        parent.SelectionChangeCommitted+=(_,_)=>{if(current!=null){current.ParentId=(parent.SelectedItem as Client)?.Id;goParent.Enabled=current.ParentId.HasValue;Touch();ShowLogo(current);Rebuild();}};
         categories.ItemCheck+=(_,e)=>{
             if(loading||current==null)return;
             var id=((Category)categories.Items[e.Index].Tag!).Id;
@@ -184,8 +185,8 @@ internal sealed partial class DirectoryForm : Form
         foreach(var row in migrated)row.UpdatedUtc=DateTime.UtcNow;
         bool changing=folder!=path;
         var selected=changing?null:CommandClient?.Id;
-        db=loaded;folder=path;drafts.Clear();pendingClients.Clear();changes=migrated.Count>0;current=null;
-        if(selected==null){expanded.Clear();previous=null;search.Clear();}
+        db=loaded;folder=path;pendingLogos.Clear();drafts.Clear();pendingClients.Clear();changes=migrated.Count>0;current=null;
+        if(selected==null){flatPlaces.Clear();expanded.Clear();previous=null;search.Clear();}
         SelectEntity(db.Clients.Records.Find(x=>x.Id==selected)??db.Clients.Records.OrderBy(x=>x.Name).FirstOrDefault());Rebuild();
         if(browser.Visible)browser.Bind(db,selected,changing);
         else if(changing)resetDirectoryOnShow=true;
@@ -217,7 +218,7 @@ internal sealed partial class DirectoryForm : Form
         }
         var source=Path.Combine(folder,"Clients.xml");
         if(File.Exists(source)){var backup=Path.Combine(folder,".clients-backup");Directory.CreateDirectory(backup);File.Copy(source,Path.Combine(backup,"Clients.xml"),true);var cat=Path.Combine(folder,DirectoryStore.CategoryFile);if(File.Exists(cat))File.Copy(cat,Path.Combine(backup,DirectoryStore.CategoryFile),true);}
-        db.Save(folder);drafts.Clear();pendingClients.Clear();changes=false;EditIdentity(false,false);SelectEntity(db.Clients.Records.Find(c=>c.Id==id));Rebuild();
+        SaveLogos(folder);db.Save(folder);pendingLogos.Clear();drafts.Clear();pendingClients.Clear();changes=false;EditIdentity(false,false);SelectEntity(db.Clients.Records.Find(c=>c.Id==id));Rebuild();
         if(browser.Visible)browser.Bind(db,id,false);
     }
     protected override bool ProcessCmdKey(ref Message msg,Keys key){

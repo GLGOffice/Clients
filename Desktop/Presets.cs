@@ -63,9 +63,15 @@ internal sealed partial class DirectoryForm
             var target=db.Clients.Records.First(x=>x.Id==current.Links[i].TargetId);
             Reveal(target);
         });
+        ToolStripButton? nearby=null;
+        if(index==2){
+            nearby=Tool(tools,L.NearbyShort,"map",()=>ExploreNearby(Selected()>=0?list.Items[Selected()].Tag as Address:null));
+            nearby.ToolTipText=nearby.AccessibleName=L.Nearby;
+        }
         void UpdateActions(){
             int i=Selected();
             for(int k=1;k<tools.Items.Count;k++)tools.Items[k].Enabled=i>=0;
+            if(nearby!=null)nearby.Enabled=current!=null;
             if(primary!=null)primary.Enabled=i>=0&&list.Items[i].Tag is Contact{IsPrimary:false};
         }
         refreshActions.Add(UpdateActions);
@@ -164,7 +170,8 @@ internal sealed partial class DirectoryForm
                 Unique(label.Text);
                 Contact entry=address?.Build()??new Contact();
                 entry.IsPrimary=primary.Checked;entry.Label=label.Text.Trim();entry.Person=Optional(person.Text);
-                entry.Value=kind==0?Normalize(Required(value),region!.Text[..2]):Required(value);
+                entry.Value=kind==0?Normalize(Required(value),region!.Text[..2]):
+                    entry is Address site?Optional(value.Text)??Places.Display(site)??Required(value):Required(value);
                 if(kind==1&&!Client.ValidEmail(entry.Value)){value.Focus();throw new InvalidDataException(L.InvalidEmail);}
                 result=entry;
             }))return;

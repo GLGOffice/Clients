@@ -45,6 +45,8 @@ internal sealed partial class DirectoryForm
             ShortcutKeyDisplayString="Alt+R"};
         client.DropDownItems.Add(checkRs);
         client.DropDownItems.Add(findEntity);
+        client.DropDownItems.Add(L.English?"Open GeoStat register…":"საქსტატის ბიზნეს რეგისტრი…",Art.Icon("link"),(_,_)=>Run(()=>
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://br.geostat.ge/"){UseShellExecute=true})));
         client.DropDownOpening+=(_,_)=>{
             findEntity.Enabled=checkRs.Enabled=current!=null&&!browser.Visible;
             checkRs.Text=rs.Text;
@@ -52,7 +54,8 @@ internal sealed partial class DirectoryForm
             checkRs.ToolTipText=rs.AccessibleDescription;
         };
         client.DropDownItems.Add(autoNames);
-        client.DropDownItems.Add(IconChoices());
+        ProfileCommands(client.DropDownItems);
+        client.DropDownOpening+=(_,_)=>{foreach(ToolStripItem it in client.DropDownItems.Cast<ToolStripItem>().TakeLast(3))it.Enabled=CommandClient!=null;};
         view.DropDownItems.Add(new ToolStripSeparator());
         Command(view,L.Find,"magnifier",Keys.Control|Keys.F,FocusFind);
         Command(view,L.ShowInHierarchy,"group",Keys.Control|Keys.H,Locate);
@@ -223,7 +226,7 @@ internal sealed partial class DirectoryForm
             copyEmail.Enabled=current?.Emails.Count>0;
         };
         popup.Items.Add(new ToolStripSeparator());
-        popup.Items.Add(IconChoices());
+        ProfileCommands(popup.Items);
         tree.NodeMouseClick+=(_,e)=>{if(e.Button==MouseButtons.Right)tree.SelectedNode=e.Node;};
         tree.ContextMenuStrip=popup;
     }
@@ -236,6 +239,9 @@ internal sealed partial class DirectoryForm
         var (caption,text)=Office.Caption("","building");
         recordTitle=text;
         entityIcon=caption.Controls.OfType<PictureBox>().Single();
+        identity.Controls.Add(logoButton);
+        logoButton.Click+=(_,_)=>Run(EditLogo);
+        Disposed+=(_,_)=>{loadingLogo?.Cancel();logoButton.Image?.Dispose();};
         identity.ParentRequested+=Reveal;
         identity.CategoriesRequested+=ChooseTags;
         caption.Controls.AddRange([recordState,new Panel{Dock=DockStyle.Right,Width=6,BackColor=Color.Transparent},editIdentity]);
@@ -274,6 +280,10 @@ internal sealed partial class DirectoryForm
         SearchButton(registryButton,1);
         Field(L.Name,legal,1);
         Field(L.Brand,trade,2);
+        header.SetColumnSpan(trade,1);
+        var changeLogo=Office.Button(L.Logo+"…","picture");
+        changeLogo.Click+=(_,_)=>Run(EditLogo);
+        SearchButton(changeLogo,2);
         Field(L.Parent,WithButton(parent,goParent),3);
         InstallLookup();
         goParent.Click+=(_,_)=>{

@@ -13,6 +13,27 @@ internal sealed class TileMap:Panel
     Point? drag;
     double startX,startY;
     bool pinned,failed;
+    Places.Hit[]? nearby;
+    int selected=-1;
+    internal event Action<int>? MarkerPicked;
+    internal void ShowSites(GLGOffice.Clients.Location origin,Places.Hit[] hits,int choice){
+        SetPin((double)origin.Latitude!.Value,(double)origin.Longitude!.Value);
+        nearby=hits;
+        selected=choice;
+        AccessibleName=L.Nearby+" • "+(L.English?"Arrow keys to pan, +/− to zoom":"ისრები და მასშტაბი +/−");
+        foreach(var hit in hits){
+            var (x,y)=XY((double)hit.Place.Latitude!.Value,(double)hit.Place.Longitude!.Value);
+            while(zoom>2&&(Math.Abs(x-cx)*WorldPixels>Width/2-LogicalToDeviceUnits(30)
+                ||Math.Abs(y-cy)*WorldPixels>Height/2-LogicalToDeviceUnits(47)))zoom--;
+        }
+        Invalidate();
+    }
+    internal void Highlight(int index){selected=index;Invalidate();}
+    Point MarkerPoint(int i){
+        var a=nearby![i].Place;
+        var (x,y)=XY((double)a.Latitude!.Value,(double)a.Longitude!.Value);
+        return new Point(ClientSize.Width/2+(int)Math.Round((x-cx)*WorldPixels),ClientSize.Height/2+(int)Math.Round((y-cy)*WorldPixels));
+    }
     internal double Lat {get;private set;}
     internal double Lon {get;private set;}
     internal event Action? Picked;
@@ -34,11 +55,20 @@ internal sealed class TileMap:Panel
         cx=Math.Clamp(startX-(e.X-p.X)/WorldPixels,0,1);cy=Math.Clamp(startY-(e.Y-p.Y)/WorldPixels,0,1);Invalidate();
     }
     protected override void OnMouseUp(MouseEventArgs e){
-        if(drag is Point p&&Math.Abs(e.X-p.X)+Math.Abs(e.Y-p.Y)<5)Pin(e.X-Width/2,e.Y-Height/2);
+        if(e.Button==MouseButtons.Left&&drag is Point p&&Math.Abs(e.X-p.X)+Math.Abs(e.Y-p.Y)<5){
+            if(nearby==null)Pin(e.X-ClientSize.Width/2,e.Y-ClientSize.Height/2);
+            else for(int i=nearby.Length-1;i>=0;i--){
+                var point=MarkerPoint(i);
+                if(Math.Abs(e.X-point.X)<=LogicalToDeviceUnits(13)&&point.Y>=e.Y&&point.Y-e.Y<=LogicalToDeviceUnits(34)){
+                    MarkerPicked?.Invoke(i);break;
+                }
+            }
+        }
         drag=null;Capture=false;Invalidate();
     }
     internal void PinCenter()=>Pin(0,0);
     void Pin(int dx,int dy){
+        if(nearby!=null)return;
         Lon=Math.Clamp(cx+dx/WorldPixels,0,1)*360-180;
         Lat=Math.Atan(Math.Sinh(Math.PI*(1-2*Math.Clamp(cy+dy/WorldPixels,0,1))))*180/Math.PI;
         pinned=true;Invalidate();Picked?.Invoke();
@@ -53,10 +83,36 @@ internal sealed class TileMap:Panel
         }
         cx=Math.Clamp(cx,0,1);cy=Math.Clamp(cy,0,1);Invalidate();e.Handled=true;
     }
+    void DrawPin(Graphics g,Point tip,Color color,string? number=null){
+        float scale=DeviceDpi/96f;
+        if(tip.X< -24*scale||tip.X>Width+24*scale||tip.Y<0||tip.Y>Height+40*scale)return;
+        var state=g.Save();
+        g.TranslateTransform(tip.X,tip.Y);
+        g.ScaleTransform(scale,scale);
+        using var pin=new GraphicsPath();
+        pin.AddBezier(0,0,-2,-6,-12,-13,-12,-22);
+        pin.AddArc(-12,-34,24,24,180,180);
+        pin.AddBezier(12,-22,12,-13,2,-6,0,0);
+        pin.CloseFigure();
+        using var fill=new LinearGradientBrush(new Point(0,-35),new Point(0,0),ControlPaint.Light(color,.20f),color);
+        using var border=new Pen(Color.FromArgb(72,49,48),1);
+        using var edge=new Pen(Color.White,3){LineJoin=LineJoin.Round};
+        g.DrawPath(edge,pin);
+        g.FillPath(fill,pin);
+        g.DrawPath(border,pin);
+        if(number==null)g.FillEllipse(Brushes.White,-5,-27,10,10);
+        g.Restore(state);
+        if(number!=null){
+            int size=LogicalToDeviceUnits(24);
+            var r=new Rectangle(tip.X-size/2,tip.Y-LogicalToDeviceUnits(34),size,size);
+            TextRenderer.DrawText(g,number,Office.Toolbar,r,Color.White,
+                TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter|TextFormatFlags.NoPadding|TextFormatFlags.SingleLine);
+        }
+    }
     protected override void OnPaint(PaintEventArgs e){
         base.OnPaint(e);
         var g=e.Graphics;
-        int x0=(int)Math.Round(cx*WorldPixels)-Width/2,y0=(int)Math.Round(cy*WorldPixels)-Height/2;
+        int x0=(int)Math.Round(cx*WorldPixels)-ClientSize.Width/2,y0=(int)Math.Round(cy*WorldPixels)-ClientSize.Height/2;
         for(int x=Math.Max(0,x0/256);x<(1<<zoom)&&x*256<x0+Width;x++)
         for(int y=Math.Max(0,y0/256);y<(1<<zoom)&&y*256<y0+Height;y++){
             string key=$"{zoom}/{x}/{y}.png";
@@ -64,12 +120,19 @@ internal sealed class TileMap:Panel
             else if(drag==null&&queued.Add(key))LoadTile(key);
         }
         g.SmoothingMode=SmoothingMode.AntiAlias;
-        g.DrawLine(Pens.Black,Width/2-6,Height/2,Width/2+6,Height/2);
-        g.DrawLine(Pens.Black,Width/2,Height/2-6,Width/2,Height/2+6);
+        if(nearby==null){
+            int x=ClientSize.Width/2,y=ClientSize.Height/2;
+            g.DrawLine(Pens.Black,x-6,y,x+6,y);
+            g.DrawLine(Pens.Black,x,y-6,x,y+6);
+        }
         if(pinned){
             var (x,y)=XY(Lat,Lon);
-            int a=(int)(x*WorldPixels)-x0,b=(int)(y*WorldPixels)-y0;
-            g.FillEllipse(Brushes.Crimson,a-7,b-7,14,14);g.DrawEllipse(Pens.White,a-7,b-7,14,14);
+            DrawPin(g,new Point((int)Math.Round(x*WorldPixels)-x0,(int)Math.Round(y*WorldPixels)-y0),Color.FromArgb(192,28,38));
+        }
+        if(nearby!=null){
+            void DrawSite(int i,Color color)=>DrawPin(g,MarkerPoint(i),color,i<99?(i+1).ToString():null);
+            for(int i=0;i<nearby.Length;i++)if(i!=selected)DrawSite(i,Color.FromArgb(13,68,155));
+            if(selected>=0&&selected<nearby.Length)DrawSite(selected,Color.FromArgb(0,103,51));
         }
         if(Focused)ControlPaint.DrawFocusRectangle(g,ClientRectangle);
         if(failed)TextRenderer.DrawText(g,L.PartOfTheMapIsUnavailable,Font,new Point(5,5),Color.DarkRed,Color.White);
