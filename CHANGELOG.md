@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.0-beta.16
+
+- Preserve changes other editors or sync made to unrelated clients and categories, including an older version chosen during review.
+- Stop a conflicting save before writing either XML file. Keep the draft available so its edits can be copied before reopening the directory.
+
 ## 1.0.0-beta.15
 
 - Pick an exact map pin, keep incomplete rural addresses and fill more address components from Photon.
