@@ -7,6 +7,7 @@ internal sealed class ClientNode : TreeNode
     internal readonly Client Record;
     internal Category[] Badges=[];
     internal DirectoryRow? Result;
+    internal Location? SiteAddress;
     internal FindField? Match=>Result?.MatchedField;
     internal string MatchedText=>Result?.Match??"";
     internal readonly string Phone, City, Email, Address, Added, Modified;

@@ -16,6 +16,10 @@ internal sealed class TileMap:Panel
     Places.Hit[]? nearby;
     int selected=-1;
     internal event Action<int>? MarkerPicked;
+    static double OffsetX(double x){
+        return x-Math.Round(x);
+    }
+    static double Wrap(double x)=>x-Math.Floor(x);
     internal void ShowSites(GLGOffice.Clients.Location origin,Places.Hit[] hits,int choice){
         SetPin((double)origin.Latitude!.Value,(double)origin.Longitude!.Value);
         nearby=hits;
@@ -23,7 +27,7 @@ internal sealed class TileMap:Panel
         AccessibleName=L.Nearby+" • "+(L.English?"Arrow keys to pan, +/− to zoom":"ისრები და მასშტაბი +/−");
         foreach(var hit in hits){
             var (x,y)=XY((double)hit.Place.Latitude!.Value,(double)hit.Place.Longitude!.Value);
-            while(zoom>2&&(Math.Abs(x-cx)*WorldPixels>Width/2-LogicalToDeviceUnits(30)
+            while(zoom>0&&(Math.Abs(OffsetX(x-cx))*WorldPixels>Width/2-LogicalToDeviceUnits(30)
                 ||Math.Abs(y-cy)*WorldPixels>Height/2-LogicalToDeviceUnits(47)))zoom--;
         }
         Invalidate();
@@ -32,7 +36,7 @@ internal sealed class TileMap:Panel
     Point MarkerPoint(int i){
         var a=nearby![i].Place;
         var (x,y)=XY((double)a.Latitude!.Value,(double)a.Longitude!.Value);
-        return new Point(ClientSize.Width/2+(int)Math.Round((x-cx)*WorldPixels),ClientSize.Height/2+(int)Math.Round((y-cy)*WorldPixels));
+        return new Point(ClientSize.Width/2+(int)Math.Round(OffsetX(x-cx)*WorldPixels),ClientSize.Height/2+(int)Math.Round((y-cy)*WorldPixels));
     }
     internal double Lat {get;private set;}
     internal double Lon {get;private set;}
@@ -47,17 +51,19 @@ internal sealed class TileMap:Panel
     internal void SetPin(double lat,double lon){
         Lat=lat;Lon=lon;pinned=true;zoom=17;(cx,cy)=XY(lat,lon);Invalidate();
     }
-    internal void Zoom(int by){zoom=Math.Clamp(zoom+by,2,19);Invalidate();}
+    internal void Zoom(int by){zoom=Math.Clamp(zoom+by,nearby==null?2:0,19);Invalidate();}
     protected override void OnMouseWheel(MouseEventArgs e)=>Zoom(Math.Sign(e.Delta));
     protected override void OnMouseDown(MouseEventArgs e){Focus();drag=e.Location;startX=cx;startY=cy;Capture=true;}
     protected override void OnMouseMove(MouseEventArgs e){
         if(drag is not Point p)return;
-        cx=Math.Clamp(startX-(e.X-p.X)/WorldPixels,0,1);cy=Math.Clamp(startY-(e.Y-p.Y)/WorldPixels,0,1);Invalidate();
+        cx=Wrap(startX-(e.X-p.X)/WorldPixels);cy=Math.Clamp(startY-(e.Y-p.Y)/WorldPixels,0,1);Invalidate();
     }
     protected override void OnMouseUp(MouseEventArgs e){
         if(e.Button==MouseButtons.Left&&drag is Point p&&Math.Abs(e.X-p.X)+Math.Abs(e.Y-p.Y)<5){
             if(nearby==null)Pin(e.X-ClientSize.Width/2,e.Y-ClientSize.Height/2);
-            else for(int i=nearby.Length-1;i>=0;i--){
+            else for(int n=0;n<nearby.Length;n++){
+                // Repeated clicks cycle through multiple sites sharing a coordinate.
+                int i=(selected+1+n)%nearby.Length;
                 var point=MarkerPoint(i);
                 if(Math.Abs(e.X-point.X)<=LogicalToDeviceUnits(13)&&point.Y>=e.Y&&point.Y-e.Y<=LogicalToDeviceUnits(34)){
                     MarkerPicked?.Invoke(i);break;
@@ -69,7 +75,7 @@ internal sealed class TileMap:Panel
     internal void PinCenter()=>Pin(0,0);
     void Pin(int dx,int dy){
         if(nearby!=null)return;
-        Lon=Math.Clamp(cx+dx/WorldPixels,0,1)*360-180;
+        Lon=Wrap(cx+dx/WorldPixels)*360-180;
         Lat=Math.Atan(Math.Sinh(Math.PI*(1-2*Math.Clamp(cy+dy/WorldPixels,0,1))))*180/Math.PI;
         pinned=true;Invalidate();Picked?.Invoke();
     }
@@ -81,7 +87,7 @@ internal sealed class TileMap:Panel
             case Keys.Add:case Keys.Oemplus:Zoom(1);break;case Keys.Subtract:case Keys.OemMinus:Zoom(-1);break;
             case Keys.Enter:PinCenter();break;default:base.OnKeyDown(e);return;
         }
-        cx=Math.Clamp(cx,0,1);cy=Math.Clamp(cy,0,1);Invalidate();e.Handled=true;
+        cx=Wrap(cx);cy=Math.Clamp(cy,0,1);Invalidate();e.Handled=true;
     }
     void DrawPin(Graphics g,Point tip,Color color,string? number=null){
         float scale=DeviceDpi/96f;
@@ -113,9 +119,10 @@ internal sealed class TileMap:Panel
         base.OnPaint(e);
         var g=e.Graphics;
         int x0=(int)Math.Round(cx*WorldPixels)-ClientSize.Width/2,y0=(int)Math.Round(cy*WorldPixels)-ClientSize.Height/2;
-        for(int x=Math.Max(0,x0/256);x<(1<<zoom)&&x*256<x0+Width;x++)
+        for(int x=(int)Math.Floor(x0/256d);x*256<x0+Width;x++)
         for(int y=Math.Max(0,y0/256);y<(1<<zoom)&&y*256<y0+Height;y++){
-            string key=$"{zoom}/{x}/{y}.png";
+            int column=x&((1<<zoom)-1);
+            string key=$"{zoom}/{column}/{y}.png";
             if(images.TryGetValue(key,out var image))g.DrawImageUnscaled(image,x*256-x0,y*256-y0);
             else if(drag==null&&queued.Add(key))LoadTile(key);
         }
@@ -127,7 +134,7 @@ internal sealed class TileMap:Panel
         }
         if(pinned){
             var (x,y)=XY(Lat,Lon);
-            DrawPin(g,new Point((int)Math.Round(x*WorldPixels)-x0,(int)Math.Round(y*WorldPixels)-y0),Color.FromArgb(192,28,38));
+            DrawPin(g,new Point(ClientSize.Width/2+(int)Math.Round(OffsetX(x-cx)*WorldPixels),(int)Math.Round(y*WorldPixels)-y0),Color.FromArgb(192,28,38));
         }
         if(nearby!=null){
             void DrawSite(int i,Color color)=>DrawPin(g,MarkerPoint(i),color,i<99?(i+1).ToString():null);

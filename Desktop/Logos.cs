@@ -78,9 +78,12 @@ internal sealed partial class DirectoryForm
     void EditLogo()
     {
         if(CommandClient is not {} target||folder==null)return;
-        var owner=target.LogoOwner(db.Clients.Records);
-        using var dialog=new LogoDialog(target,owner,owner?.Logo is {} logo?Resolve(logo):null);
+        var ancestor=db.Clients.Records.Find(c=>c.Id==target.ParentId)?.LogoOwner(db.Clients.Records);
+        using var dialog=new LogoDialog(target,ancestor,target.Logo is {} own?Resolve(own):null,
+            ancestor?.Logo is {} parentLogo?Resolve(parentLogo):null);
         if(dialog.ShowDialog(this)!=DialogResult.OK)return;
+        if(dialog.Result?.Href==target.Logo?.Href&&
+           (dialog.Result?.Data==null?target.Logo?.Data==null:target.Logo?.Data?.SequenceEqual(dialog.Result.Data)==true))return;
         if(dialog.Result?.Href is string name)pendingLogos[name]=dialog.Bytes!;
         target.Logo=dialog.Result;
         ProfileChanged(target);
@@ -106,11 +109,15 @@ internal sealed class LogoDialog : Form
     readonly Button apply=Office.Button(L.Apply,"accept",130);
     readonly Button browse=Office.Button(L.English?"Choose image…":"სურათის არჩევა…","folder",190);
     readonly string inherited;
+    readonly Label description=new(){AutoEllipsis=true,UseMnemonic=false,TextAlign=ContentAlignment.MiddleLeft,Height=28,Width=317,Font=Office.Bold};
+    readonly string targetName,parentName;
+    Bitmap? ownImage,parentImage;
+    byte[]? inheritedBytes;
     int generation;
     internal byte[]? Bytes {get;private set;}
     internal ClientLogo? Result {get;private set;}
 
-    internal LogoDialog(Client client,Client? owner,Func<byte[]>? load)
+    internal LogoDialog(Client client,Client? owner,Func<byte[]>? load,Func<byte[]>? parentLoad=null)
     {
         Text=L.Logo+"   —   "+client.Name;
         Icon=Office.AppIcon;Font=Office.Body;AutoScaleMode=AutoScaleMode.Dpi;
@@ -119,8 +126,8 @@ internal sealed class LogoDialog : Form
         inherited=client.ParentId.HasValue?(L.English?"Use parent’s logo":"მშობლის ლოგოს გამოყენება"):(L.English?"No logo":"ლოგოს გარეშე");
         Inherit.Text=inherited;
         var options=new FlowLayoutPanel{Dock=DockStyle.Right,Width=340,Padding=new Padding(14,1,0,0),FlowDirection=FlowDirection.TopDown,WrapContents=false};
-        var description=new Label{AutoEllipsis=true,UseMnemonic=false,TextAlign=ContentAlignment.MiddleLeft,Height=28,Width=317,
-            Font=Office.Bold,Text=owner!=null&&owner!=client?(L.English?"Inherited from ":"მემკვიდრეობით • ")+owner.Name:client.Name};
+        targetName=client.Name;
+        parentName=owner==null?targetName:(L.English?"Inherited from ":"მემკვიდრეობით • ")+owner.Name;
         options.Controls.AddRange([description,Inherit,Embed,Link,browse]);
         var buttons=new FlowLayoutPanel{Dock=DockStyle.Bottom,Height=38,FlowDirection=FlowDirection.RightToLeft};
         var cancel=Office.Button(L.Cancel,"cancel");cancel.DialogResult=DialogResult.Cancel;
@@ -138,8 +145,20 @@ internal sealed class LogoDialog : Form
             Result=Inherit.Checked?null:Link.Checked?new ClientLogo{Href=ClientLogo.FileName(Bytes!)}:new ClientLogo{Data=Bytes};
             DialogResult=DialogResult.OK;
         };
-        FormClosed+=(_,_)=>{generation++;preview.Image?.Dispose();};
-        Shown+=(_,_)=>{if(load!=null)LoadImage(load,false);};
+        FormClosed+=(_,_)=>{generation++;preview.Image=null;ownImage?.Dispose();parentImage?.Dispose();};
+        Shown+=async (_,_)=>{
+            if(load!=null)LoadImage(load,false);
+            if(parentLoad==null)return;
+            try{
+                var png=await Task.Run(parentLoad);
+                if(IsDisposed||!Visible)return;
+                parentImage=LogoImage.Decode(png,224);
+                inheritedBytes=png;
+                UpdateState();
+            }catch(Exception){
+                if(!IsDisposed&&Inherit.Checked)info.Text=L.LogoUnavailable;
+            }
+        };
         UpdateState();
     }
 
@@ -151,7 +170,7 @@ internal sealed class LogoDialog : Form
             var bytes=await Task.Run(read);
             if(IsDisposed||ticket!=generation)return;
             var image=LogoImage.Decode(bytes,224);
-            preview.Image?.Dispose();preview.Image=image;Bytes=bytes;
+            ownImage?.Dispose();ownImage=image;Bytes=bytes;
             if(picked&&Inherit.Checked)Embed.Checked=true;
             UpdateState();
         }catch(Exception){
@@ -164,6 +183,9 @@ internal sealed class LogoDialog : Form
 
     void UpdateState()
     {
+        preview.Image=Inherit.Checked?parentImage:ownImage??parentImage;
+        description.Text=Inherit.Checked?parentName:targetName;
+        Bytes??=inheritedBytes;
         apply.Enabled=browse.Enabled&&(Inherit.Checked||Bytes!=null);
         info.Text=Inherit.Checked?inherited:Link.Checked?
             (L.English?"A portable PNG is saved beside Clients.xml and synced with it.":"PNG შეინახება და დასინქრონდება Clients.xml-თან ერთად."):

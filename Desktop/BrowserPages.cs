@@ -78,6 +78,12 @@ internal sealed partial class DirectoryForm
         if (node is ClientNode client)
         {
             if(current!=client.Record) SelectEntity(client.Record);
+            int index=client.SiteAddress is {} site?client.Record.Locations.IndexOf(site):-1;
+            if(index>=0){
+                lists[2].SelectedItems.Clear();
+                lists[2].Items[index].Selected=true;
+                if(lists[2].Visible)lists[2].Items[index].EnsureVisible();
+            }
             return;
         }
         if (current!=null) SelectEntity(null);

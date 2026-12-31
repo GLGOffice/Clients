@@ -60,10 +60,14 @@ internal sealed partial class DirectoryForm
         };
         return menu;
     }
-    void ProfileCommands(ToolStripItemCollection items)
+    ToolStripItem[] ProfileCommands(ToolStripItemCollection items)
     {
-        items.Add(IconChoices());
-        items.Add(L.Logo+"…",Art.Icon("picture"),(_,_)=>Run(EditLogo));
-        items.Add(L.Nearby+"…",Art.Icon("map"),(_,_)=>Run(()=>ExploreNearby(null)));
+        ToolStripItem[] commands=[
+            IconChoices(),
+            new ToolStripMenuItem(L.Logo+"…",Art.Icon("picture"),(_,_)=>Run(EditLogo)),
+            new ToolStripMenuItem(L.Nearby+"…",Art.Icon("map"),(_,_)=>Run(()=>ExploreNearby(null)))
+        ];
+        items.AddRange(commands);
+        return commands;
     }
 }

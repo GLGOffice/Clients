@@ -28,7 +28,6 @@ internal sealed class AddressFields
             lon.Text=picker.Map.Lon.ToString("F7",Numbers);
             if(picker.UseAddress && picker.Selected is Address found){
                 Apply(found);
-
             }
         };
     }

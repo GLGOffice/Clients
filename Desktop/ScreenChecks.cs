@@ -358,6 +358,9 @@ internal sealed partial class DirectoryForm
         Reveal(west);Capture(this,"-Archived");
         Reveal(root);
         PageShot(2,2,DetailMode.Email,"-Location");
+        tree.SelectedNode=tree.Nodes.Find(root.Id.ToString(),true).Cast<ClientNode>().Single(n=>n.City=="ბათუმი");
+        Check(lists[2].SelectedItems.Count==1&&lists[2].SelectedItems[0].Tag==root.Locations[1],"Use actual branch address, including non-primary sites");
+        Capture(this,"-Location");
         var district=Branches(tree.Nodes).OfType<SectionNode>().Single(n=>n.Label=="სოლოლაკი");
         Check(district.Nodes.Count==2&&district.MemberCount==3,"Nested counts by district");
         tree.SelectedNode=district;
@@ -475,6 +478,20 @@ internal sealed partial class DirectoryForm
             var address=new AddressFields(fields,fields.Field(L.Address,"Manual"),root.Locations[0]);
             address.Apply(new Address{City="Town"});
             Check(address.Build() is {City:"Town",PostalCode:"0105",Building:"8",Unit:"2",Street:not null},"Missing reverse fields retain manual values");
+        }
+        using(var rural=new EntryDialog(L.Address,"house",root.ToString(),true)){
+            rural.Field(L.Label,"Village");
+            var field=rural.Field(L.Address,null);
+            rural.Field(L.Person,null);
+            rural.Primary(new CheckBox{Checked=true,Enabled=false});
+            var village=new AddressFields(rural,field,new Address{Country="საქართველო",Region="სამეგრელო-ზემო სვანეთი",City="უშგული",District="მესტია"});
+            Check(village.Build() is {Street:null,PostalCode:null},"Rural editor permits missing street and postal code");
+            rural.Show(this);Capture(rural,"-Village");rural.Close();
+        }
+        using(var unpinned=new NearbyDialog(root,root.Locations[1],db.Clients.Records.ToArray())){
+            unpinned.Show(this);Application.DoEvents();
+            Check(unpinned.Origin.SelectedIndex<0&&!unpinned.ShowMap.Enabled,"An unpinned branch must not silently use the main office");
+            unpinned.Close();
         }
         using(var nearby=new NearbyDialog(root,root.Locations[0],db.Clients.Records.ToArray())){
             nearby.Show(this);Application.DoEvents();
@@ -644,6 +661,13 @@ internal sealed partial class DirectoryForm
             while(loadingLogo!=null&&logoTimer.ElapsedMilliseconds<3000){Application.DoEvents();Thread.Sleep(10);}
             Check(logoButton.Visible&&logoButton.Image?.Width>20&&descendant.Logo==null,"Linked logo resolved through two ancestors");
             Capture(this,"-InheritedLogo");
+            using(var fallback=new LogoDialog(descendant,descendant.LogoOwner(db.Clients.Records),null,Resolve(root.Logo!))){
+                fallback.Show(this);var wait=Stopwatch.StartNew();
+                while(fallback.Bytes==null&&wait.ElapsedMilliseconds<3000){Application.DoEvents();Thread.Sleep(10);}
+                Check(fallback.Inherit.Checked&&fallback.Bytes!=null,"Inherited preview with separate source");
+                Capture(fallback,"-LogoParent");
+                fallback.Close();
+            }
             Reveal(db.Clients.Records.Single(c=>c.Id==root.Id));
             Size=MinimumSize;Application.DoEvents();
             Check(split.Panel2.Right<=split.ClientSize.Width&&tabs.GetTabRect(tabs.TabCount-1).Right<=tabs.Width,"Minimum editor width");

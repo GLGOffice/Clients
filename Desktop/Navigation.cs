@@ -74,13 +74,13 @@ internal sealed partial class DirectoryForm
                 }
                 return group;
             }
-            ClientNode Node(Client c,TreeNode? parentNode=null,bool related=false){
+            ClientNode Node(Client c,TreeNode? parentNode=null,bool related=false,Location? site=null){
                 var row=tree.Filtering&&results.TryGetValue(c.Id,out var result)?result:Row(c);
-                var address=row.Address;
+                var address=site??row.Address;
                 var phone=row.Phone?.Value;
                 if(phone!=null&&!formatted.ContainsKey(phone))formatted.Add(phone,PhoneText(phone));
                 var node=new ClientNode(c,phone==null?"":formatted[phone],address?.City??c.City??"",
-                    row.Email?.Value??"",address?.Value??c.Address??""){Result=tree.Filtering?row:null};
+                    row.Email?.Value??"",address?.Value??c.Address??""){Result=tree.Filtering?row:null,SiteAddress=site};
                 node.Badges=row.Categories;
                 if(!tree.Filtering)node.ToolTipText=c.ToString()+(c.Archived?L.ArchiveSuffix:"");
                 else if(node.Badges.Length>0)node.ToolTipText+=Environment.NewLine+string.Join(", ",node.Badges.Select(b=>b.Label));
@@ -111,17 +111,19 @@ internal sealed partial class DirectoryForm
                     if(selectedSection==section.Name&&!filtering)focus=section;
                     var children=branch.Children.ToArray();
                     bool manual=flatPlaces.TryGetValue(branch.Key,out bool flat);
-                    if(!manual)flat=!allLevels&&branch.Depth>=level.SelectedIndex;
+                    if(!manual)flat=!allLevels&&(branch.Depth>=level.SelectedIndex||children.All(child=>child.Depth>level.SelectedIndex));
                     if(children.Length>0){
                         section.Flat=flat;
                         section.ToolTipText+="   •   "+(flat?L.TreeAction:L.FlatAction)+" (Space)";
                     }
-                    var direct=flat?branch.Members:new HashSet<Client>(branch.Direct);
+                    var direct=flat?branch.Members:new Dictionary<Client,Location>(branch.Direct);
                     if(!flat)foreach(var child in children){
-                        if(!manual&&!allLevels&&child.Depth>level.SelectedIndex)direct.UnionWith(child.Members);
+                        if(!manual&&!allLevels&&child.Depth>level.SelectedIndex){
+                            foreach(var (member,location) in child.Members)direct.TryAdd(member,location);
+                        }
                         else Render(child,section.Nodes,manual||allLevels);
                     }
-                    foreach(var c in direct.OrderBy(c=>c.Name))Node(c,section);
+                    foreach(var (c,location) in direct.OrderBy(p=>p.Key.Name))Node(c,section,site:location);
                 }
                 foreach(var branch in PlaceBranch.Build(visible).Children)Render(branch,tree.Nodes);
             }

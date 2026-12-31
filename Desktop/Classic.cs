@@ -54,8 +54,10 @@ internal sealed partial class DirectoryForm
             checkRs.ToolTipText=rs.AccessibleDescription;
         };
         client.DropDownItems.Add(autoNames);
-        ProfileCommands(client.DropDownItems);
-        client.DropDownOpening+=(_,_)=>{foreach(ToolStripItem it in client.DropDownItems.Cast<ToolStripItem>().TakeLast(3))it.Enabled=CommandClient!=null;};
+        var profileItems=ProfileCommands(client.DropDownItems);
+        client.DropDownOpening+=(_,_)=>{
+            foreach(var item in profileItems)item.Enabled=CommandClient!=null;
+        };
         view.DropDownItems.Add(new ToolStripSeparator());
         Command(view,L.Find,"magnifier",Keys.Control|Keys.F,FocusFind);
         Command(view,L.ShowInHierarchy,"group",Keys.Control|Keys.H,Locate);

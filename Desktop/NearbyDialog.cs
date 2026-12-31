@@ -29,6 +29,7 @@ internal sealed class NearbyDialog : Form
     }
     readonly Client client;
     readonly Client[] candidates;
+    readonly Address? preferred;
     internal readonly ComboBox Origin=new(){DropDownStyle=ComboBoxStyle.DropDownList,Dock=DockStyle.Fill,AccessibleName=L.Address,DropDownWidth=570};
     internal readonly NumericUpDown Radius=new(){DecimalPlaces=2,Increment=0.25m,Minimum=0.01m,Maximum=20050,Value=5,
         Width=92,TextAlign=HorizontalAlignment.Right,AccessibleName=L.English?"Radius in km":"რადიუსი კმ-ში"};
@@ -55,10 +56,12 @@ internal sealed class NearbyDialog : Form
         int last=LogicalToDeviceUnits(98);
         int middle=width-first-last;
         int address=middle<LogicalToDeviceUnits(312)?0:middle*46/100;
+        Results.BeginUpdate();
         Results.Columns[0].Width=first;
         Results.Columns[2].Width=address;
         Results.Columns[1].Width=middle-address;
         Results.Columns[3].Width=last;
+        Results.EndUpdate();
     }
 
     void Preview(){
@@ -71,7 +74,7 @@ internal sealed class NearbyDialog : Form
 
     internal NearbyDialog(Client owner,Address? selected,Client[] clients)
     {
-        client=owner;candidates=clients;
+        client=owner;candidates=clients;preferred=selected;
         Text=L.Nearby+"   —   "+owner.Name;Icon=Office.AppIcon;Font=Office.Body;AutoScaleMode=AutoScaleMode.Dpi;
         StartPosition=FormStartPosition.CenterParent;ClientSize=new Size(960,525);MinimumSize=new Size(842,409);
         Padding=new Padding(8);BackColor=Office.PanelColor;
@@ -108,7 +111,7 @@ internal sealed class NearbyDialog : Form
         Controls.AddRange([split,options,from,buttons]);
         foreach(var site in owner.Locations.Where(Places.Pinned).OrderByDescending(s=>s==selected).ThenByDescending(s=>s.IsPrimary))
             Origin.Items.Add(new Source(site));
-        if(Origin.Items.Count>0)Origin.SelectedIndex=0;
+        if(Origin.Items.Count>0&&(selected==null||Places.Pinned(selected)))Origin.SelectedIndex=0;
         Origin.SelectedIndexChanged+=(_,_)=>RefreshHits();
         Radius.ValueChanged+=(_,_)=>RefreshHits();
         archived.CheckedChanged+=(_,_)=>RefreshHits();
@@ -131,7 +134,7 @@ internal sealed class NearbyDialog : Form
 
     void Pick(){
         var a=Center;
-        using var picker=new MapDialog("",a==null?null:((double)a.Latitude!.Value,(double)a.Longitude!.Value));
+        using var picker=new MapDialog(a==null?preferred?.Value??"":"",a==null?null:((double)a.Latitude!.Value,(double)a.Longitude!.Value));
         if(picker.ShowDialog(this)!=DialogResult.OK)return;
         var point=new Address{Label=L.English?"Map pin":"ნიშნული",Value=picker.Selected?.Value??$"{picker.Map.Lat:F6}, {picker.Map.Lon:F6}",
             Latitude=(decimal)picker.Map.Lat,Longitude=(decimal)picker.Map.Lon};

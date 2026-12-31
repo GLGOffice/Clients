@@ -24,20 +24,25 @@ internal static class Places
                xy[0].ValueKind!=JsonValueKind.Number||xy[1].ValueKind!=JsonValueKind.Number||
                !xy[0].TryGetDecimal(out var x)||!xy[1].TryGetDecimal(out var y)||x is < -180 or > 180||y is < -90 or > 90)continue;
             string? Get(params string[] keys){
-                foreach(string key in keys)
+                foreach(string key in keys){
                     if(p.TryGetProperty(key,out var v)&&v.ValueKind is JsonValueKind.String or JsonValueKind.Number&&
                        v.ToString().Trim() is {Length:>0} s)return s;
+                    if(p.TryGetProperty("extra",out var extra)&&extra.ValueKind==JsonValueKind.Object&&
+                       extra.TryGetProperty(key,out v)&&v.ValueKind is JsonValueKind.String or JsonValueKind.Number&&
+                       v.ToString().Trim() is {Length:>0} tag)return tag;
+                }
                 return null;
             }
             var name=Get("name");
             string? Named(params string[] types)=>types.Contains(Get("type"))||types.Contains(Get("osm_value"))?name:null;
             var a=new Address{
                 Longitude=x,Latitude=y,
-                Country=Get("country")??Named("country"),
-                Region=Get("state","region","province")??Named("state","region","province")??Get("county"),
-                City=Get("village","hamlet","town","city","settlement")??Named("village","hamlet","town","city","settlement")
+                Country=Get("country","addr:country")??Named("country"),
+                Region=Get("state","region","province","addr:state","addr:province")??Named("state","region","province")??Get("county"),
+                City=Get("village","hamlet","town","addr:village")??Named("village","hamlet","town")
+                    ??Get("city","settlement","addr:city","addr:place")??Named("city","settlement")
                     ??Get("municipality","locality")??Named("locality","municipality"),
-                District=Get("district","city_district","suburb","borough","quarter","neighbourhood","neighborhood")
+                District=Get("district","city_district","suburb","borough","quarter","neighbourhood","neighborhood","addr:district","addr:suburb")
                     ??Named("district","suburb","borough","quarter","neighbourhood","neighborhood")??Get("locality","county"),
                 Street=Get("street","road","pedestrian","addr:street")??Named("street","road","pedestrian"),
                 Building=Get("housenumber","house_number","addr:housenumber"),
@@ -77,7 +82,10 @@ internal sealed class PlaceBranch(int depth=-1,string name="",string path="geo")
     internal string Key=>path;
     readonly Dictionary<(int,string),PlaceBranch> children=[];
     internal IEnumerable<PlaceBranch> Children=>children.Values.OrderBy(b=>b.Depth).ThenBy(b=>b.Name);
-    internal readonly HashSet<Client> Members=[], Direct=[];
+    internal readonly Dictionary<Client,Address> Members=[], Direct=[];
+    static void Include(Dictionary<Client,Address> members,Client client,Address site){
+        if(site.IsPrimary||!members.ContainsKey(client))members[client]=site;
+    }
     internal static PlaceBranch Build(IEnumerable<Client> clients)
     {
         var root=new PlaceBranch();
@@ -88,21 +96,21 @@ internal sealed class PlaceBranch(int depth=-1,string name="",string path="geo")
                 var values=Places.Parts(address);
                 for(int i=0;i<values.Length;i++){
                     var value=values[i].Trim();
-                    if(value.Length>0)branch=branch.Child(i,value,c);
+                    if(value.Length>0)branch=branch.Child(i,value,c,address);
                 }
-                if(branch==root)branch=root.Child(5,"",c);
-                branch.Direct.Add(c);
+                if(branch==root)branch=root.Child(5,"",c,address);
+                Include(branch.Direct,c,address);
             }
         }
         return root;
     }
-    PlaceBranch Child(int index,string value,Client member)
+    PlaceBranch Child(int index,string value,Client member,Address site)
     {
         string normal=value.ToUpperInvariant();
         var key=(index,normal);
         if(!children.TryGetValue(key,out var child))
             children[key]=child=new PlaceBranch(index,value,$"{path}/{index}.{normal.Length}.{normal}");
-        child.Members.Add(member);
+        Include(child.Members,member,site);
         return child;
     }
 }

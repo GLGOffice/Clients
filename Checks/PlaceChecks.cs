@@ -32,14 +32,16 @@ internal static class PlaceChecks
           {"properties":{"city":"Tbilisi","suburb":"Vake","road":"Example","house_number":3,"unit":"A","postcode":"0162"},"geometry":{"coordinates":[44.7,41.71]}},
           {"properties":{"name":"Invalid"},"geometry":{"coordinates":[999,0]}},
           {"properties":{"type":"street","name":"First","town":"Town","neighbourhood":"North"},"geometry":{"coordinates":[1,2]}},
-          {"properties":{"type":"locality","name":"Hamlet"},"geometry":null}
+          {"properties":{"type":"locality","name":"Hamlet"},"geometry":null},
+          {"properties":{"type":"village","name":"Village","city":"County capital","extra":{"addr:postcode":"0001","addr:unit":"3"}},"geometry":{"coordinates":[1,2]}}
         ]}
         """);
         var places=Places.Parse(json.RootElement);
-        check(places.Count==3&&places[0] is {City:"Ushguli",District:"Mestia",Street:null,PostalCode:null,Latitude:42.9m},
+        check(places.Count==4&&places[0] is {City:"Ushguli",District:"Mestia",Street:null,PostalCode:null,Latitude:42.9m},
             "Village without street or postcode, invalid features skipped");
         check(places[1] is {PostalCode:"0162",Street:"Example",Building:"3",District:"Vake",Unit:"A"}&&
             places[2] is {City:"Town",District:"North",Street:"First"},"Resolve detailed and partial Photon features");
+        check(places[3] is {City:"Village",PostalCode:"0001",Unit:"3",Street:null},"Specific village and extra OSM tags");
         check(Places.Display(new(){City="Village"})=="Village"&&Places.Display(new(){Latitude=0,Longitude=0})!=null,
             "Rural and coordinate-only display fallback");
         var a=new Location{Latitude=0,Longitude=179.999m,Country="GE",Region="R",City="A",District="D",Street="X"};
@@ -56,7 +58,7 @@ internal static class PlaceChecks
         check(country.Members.Count==2&&district.Depth==3&&district.Members.Count==2&&district.Children.Count()==2,
             "Flattening district deduplicates clients across streets");
         b.Locations=[places[0]];
-        check(PlaceBranch.Build([b]).Children.Single().Children.Single().Children.Single().Children.Single().Direct.Single()==b,
+        check(PlaceBranch.Build([b]).Children.Single().Children.Single().Children.Single().Children.Single().Direct.Single().Key==b,
             "Village terminates without made-up street");
     }
 }
