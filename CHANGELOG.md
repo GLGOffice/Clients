@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.0-beta.14
+
+- Show the accepted RS.ge comparison value in bold green and the discarded value in red with a strikethrough. Keep missing values neutral and skipped rows blue.
+- Replace each pending action with a single Undo button. Keep the field and original choice in its tooltip and accessible name.
+
 ## 1.0.0-beta.13
 
 - Choose Keep local, No change or Use registry on each RS.ge row or across all eligible fields. Each choice shows a color preview and a single undo button.

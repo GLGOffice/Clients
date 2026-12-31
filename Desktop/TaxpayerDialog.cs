@@ -97,7 +97,7 @@ internal sealed partial class TaxpayerDialog : Form
         foreach (var choice in TaxpayerActions.Order) {
             var button = Action(TaxpayerActions.Title(choice),choice.ToString(),choice==TaxpayerChoice.Registry ? 122 : 109,Bulk.Count);
             button.Enabled = source.Rows.Any(r=>decisions.Allows(r.Field,choice));
-            button.Tint = button.Enabled ? TaxpayerActions.Tint(choice) : SystemColors.ControlDark;
+            button.Tint = button.Enabled ? TaxpayerActions.Tint(Bulk.Count) : SystemColors.ControlDark;
             button.AccessibleName = all.Text + " • " + button.Text;
             button.AccessibleDescription = T("Replace pending choices for all rows. Unavailable actions are skipped.",
                 "ყველა ველის არჩევანი შეიცვლება. მიუწვდომელი მოქმედებები გამოტოვებული იქნება.");
@@ -128,9 +128,9 @@ internal sealed partial class TaxpayerDialog : Form
         table.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,132));
         table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,56));
         for (int i=0; i<table.RowCount; i++) table.RowStyles.Add(new RowStyle(SizeType.Absolute,32));
-        Label Cell(string text, int col, int row, Color background, bool bold=false, bool center=false)
+        ComparisonValue Cell(string text, int col, int row, Color background, bool bold=false, bool center=false, bool hasValue=true)
         {
-            var label = new Label { Text = text, UseMnemonic = false, AutoSize = false, Dock = DockStyle.Fill,
+            var label = new ComparisonValue { Text = text, HasValue=hasValue, UseMnemonic = false, AutoSize = false, Dock = DockStyle.Fill,
                 Margin = Padding.Empty, Font = bold ? Luna.Bold : Luna.Body, BackColor = background,
                 ForeColor = Luna.Ink, Padding = new Padding(center ? 2 : 7,0,center ? 2 : 7,0),
                 TextAlign = center ? ContentAlignment.MiddleCenter : ContentAlignment.MiddleLeft };
@@ -158,10 +158,10 @@ internal sealed partial class TaxpayerDialog : Form
             var bg = row%2 == 1 ? Luna.Paper : Luna.Wash;
             var label = Cell(caption,field,row,bg);
             AddIcon(label,key);
-            var after = Cell(Display(entry.Field,entry.Incoming),incoming,row,bg,entry.Field==TaxpayerField.FullName);
+            var after = Cell(Display(entry.Field,entry.Incoming),incoming,row,bg,hasValue:!string.IsNullOrWhiteSpace(entry.Incoming));
             after.AccessibleName = "RS.ge • " + caption + " • " + after.Text;
             hints.SetToolTip(after,entry.Incoming);
-            var before = Cell(Display(entry.Field,entry.Current),current,row,bg);
+            var before = Cell(Display(entry.Field,entry.Current),current,row,bg,hasValue:!entry.IsEmpty);
             before.AccessibleName = T("Current","არსებული") + " • " + caption + " • " + before.Text;
             hints.SetToolTip(before,entry.Current);
             var actions = new TaxpayerActions(decisions,entry.Field,caption,before,after,Picture,hints) { TabIndex=row };
@@ -209,7 +209,8 @@ internal sealed partial class TaxpayerDialog : Form
                 for (int col=0; col<widths.Length; col++) {
                     if (table.GetControlFromPosition(col,row) is not Label cell) continue;
                     int w = Math.Max(1,widths[col]-cell.Padding.Horizontal-LogicalToDeviceUnits(3));
-                    var size = TextRenderer.MeasureText(cell.Text,cell.Font,new Size(w,int.MaxValue),
+                    // Reserve the accepted value's width before a decision changes its weight.
+                    var size = TextRenderer.MeasureText(cell.Text,col is 1 or 3 ? Luna.Bold : cell.Font,new Size(w,int.MaxValue),
                         TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix|TextFormatFlags.TextBoxControl);
                     height = Math.Max(height,size.Height+LogicalToDeviceUnits(8));
                 }
